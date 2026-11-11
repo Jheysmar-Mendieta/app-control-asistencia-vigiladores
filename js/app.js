@@ -584,18 +584,28 @@ function renderScreen6ReviewTray() {
     return;
   }
 
+  // RF-05: Precalificación Automática - Priorizar fichajes con alertas de biometría, OCR, calzado o geocerca
+  store.pendingCheckins.sort((a, b) => {
+    const scoreA = (!a.gpsOk ? 2 : 0) + (!a.bootsOk ? 2 : 0) + ((a.faceMatch || 95) < 90 ? 3 : 0);
+    const scoreB = (!b.gpsOk ? 2 : 0) + (!b.bootsOk ? 2 : 0) + ((b.faceMatch || 95) < 90 ? 3 : 0);
+    return scoreB - scoreA;
+  });
+
   if (store.pendingQueueIndex >= store.pendingCheckins.length) {
     store.pendingQueueIndex = 0;
   }
 
-  // Renderizar chips rápidos de cola
+  // Renderizar chips rápidos de cola con etiqueta RF-05 si requiere atención prioritaria
   if (chipsContainer) {
-    chipsContainer.innerHTML = store.pendingCheckins.map((q, idx) => `
-      <div class="queue-chip ${idx === store.pendingQueueIndex ? 'active' : ''}" data-queue-idx="${idx}">
-        <span class="chip-dot ${q.gpsOk && q.bootsOk ? '' : 'warn'}"></span>
-        <span>#${q.legajo} ${q.guardName} (${q.time})</span>
-      </div>
-    `).join('');
+    chipsContainer.innerHTML = store.pendingCheckins.map((q, idx) => {
+      const isPriority = !q.gpsOk || !q.bootsOk || (q.faceMatch || 95) < 90;
+      return `
+        <div class="queue-chip ${idx === store.pendingQueueIndex ? 'active' : ''}" data-queue-idx="${idx}">
+          <span class="chip-dot ${isPriority ? 'warn' : ''}"></span>
+          <span>#${q.legajo} ${q.guardName} (${q.time}) ${isPriority ? '⚡ Prioridad RF-05' : ''}</span>
+        </div>
+      `;
+    }).join('');
 
     chipsContainer.querySelectorAll('[data-queue-idx]').forEach(chip => {
       chip.addEventListener('click', () => {
@@ -845,7 +855,7 @@ function initReviewTrayActions() {
     if (store.pendingCheckins.length === 0) return;
     const item = store.pendingCheckins.splice(store.pendingQueueIndex, 1)[0];
     store.reportsHistory.unshift({
-      date: '23 Oct 2026',
+      date: new Date().toLocaleDateString('es-AR'),
       guardName: item.guardName,
       legajo: item.legajo,
       objective: item.objectiveName,
@@ -853,7 +863,11 @@ function initReviewTrayActions() {
       checkOut: '--',
       status: 'Aprobado',
       statusClass: 'green',
-      notes: 'Marcación validada con éxito'
+      notes: item.notes || 'Marcación validada con éxito',
+      photoFace: item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo),
+      photoTorso: item.photoTorso || createEvidenceSvgDataUri('torso', item.guardName, item.legajo),
+      photoBadge: item.photoBadge || createEvidenceSvgDataUri('badge', item.guardName, item.legajo),
+      photoBoots: item.photoBoots || createEvidenceSvgDataUri('boots', item.guardName, item.legajo, !item.bootsOk)
     });
     updateDecisionInSupabase(item.guid, 'APROBADO', 'Marcación validada con éxito');
     saveStore();
@@ -872,7 +886,7 @@ function initReviewTrayActions() {
     }
     const item = store.pendingCheckins.splice(store.pendingQueueIndex, 1)[0];
     store.reportsHistory.unshift({
-      date: '23 Oct 2026',
+      date: new Date().toLocaleDateString('es-AR'),
       guardName: item.guardName,
       legajo: item.legajo,
       objective: item.objectiveName,
@@ -880,7 +894,11 @@ function initReviewTrayActions() {
       checkOut: '--',
       status: 'Rechazado',
       statusClass: 'red',
-      notes: reason
+      notes: reason,
+      photoFace: item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo),
+      photoTorso: item.photoTorso || createEvidenceSvgDataUri('torso', item.guardName, item.legajo),
+      photoBadge: item.photoBadge || createEvidenceSvgDataUri('badge', item.guardName, item.legajo),
+      photoBoots: item.photoBoots || createEvidenceSvgDataUri('boots', item.guardName, item.legajo, !item.bootsOk)
     });
     if (reasonInput) {
       reasonInput.value = '';
@@ -1198,13 +1216,17 @@ function renderScreen8Personal() {
     return;
   }
 
-  tbody.innerHTML = filtered.map(g => `
+  tbody.innerHTML = filtered.map(g => {
+    const multiList = (g.assignedObjectives && g.assignedObjectives.length > 0)
+      ? g.assignedObjectives.join(' · ')
+      : g.objective;
+    return `
     <tr class="${g.legajo === selectedGuardLegajo ? 'selected-row' : ''}" data-guard-legajo="${g.legajo}">
       <td><img class="guard-thumb" src="${g.customPhoto || createEvidenceSvgDataUri('ref', g.fullName, g.legajo)}" alt="${g.fullName}" /></td>
       <td><strong>${g.legajo}</strong></td>
       <td><strong>${g.fullName}</strong></td>
       <td>${g.dni}</td>
-      <td>${g.objective}</td>
+      <td>${multiList}</td>
       <td>${g.shift}</td>
       <td>
         <span class="status-pill ${g.status === 'Activo' ? 'green' : 'amber'}">${g.status}</span>
@@ -1213,7 +1235,8 @@ function renderScreen8Personal() {
         <button class="action-icon-btn del" data-del-guard="${g.legajo}" title="Eliminar vigilador">🗑</button>
       </td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 
   tbody.querySelectorAll('[data-guard-legajo]').forEach(tr => {
     tr.addEventListener('click', e => {
@@ -1229,6 +1252,10 @@ function renderScreen8Personal() {
       const pwdEl = document.getElementById('form-guard-password');
       if (pwdEl) pwdEl.value = g.password || '123456';
       document.getElementById('form-guard-objective').value = g.objective;
+      const assignedArr = g.assignedObjectives || [g.objective];
+      document.querySelectorAll('.guard-multi-obj').forEach(cb => {
+        cb.checked = assignedArr.includes(cb.value);
+      });
       document.getElementById('form-guard-shift').value = g.shift;
       document.getElementById('form-guard-status').value = g.status;
 
@@ -1321,12 +1348,15 @@ function initPersonalActions() {
     }
 
     const existingIdx = store.guards.findIndex(g => g.legajo === legajo);
+    const checkedMulti = [...document.querySelectorAll('.guard-multi-obj:checked')].map(cb => cb.value);
+    const assignedObjectives = Array.from(new Set([objective, ...checkedMulti]));
     const guardObj = {
       legajo,
       fullName,
       dni,
       password,
       objective,
+      assignedObjectives,
       shift,
       status,
       customPhoto: uploadedGuardPhotoDataUri || (existingIdx >= 0 ? store.guards[existingIdx].customPhoto : '')
@@ -1381,6 +1411,8 @@ function renderScreen9Objectives() {
   const radIn = document.getElementById('obj-input-radius');
   const radSlider = document.getElementById('obj-radius-slider');
   const radLabel = document.getElementById('obj-radius-live-label');
+  const roundWinIn = document.getElementById('obj-round-window');
+  const roundTolIn = document.getElementById('obj-round-tolerance');
   const supObj = document.getElementById('sidebar-sup-objective');
 
   if (nameIn) nameIn.value = obj.name;
@@ -1389,6 +1421,8 @@ function renderScreen9Objectives() {
   if (radIn) radIn.value = obj.radius;
   if (radSlider) radSlider.value = obj.radius;
   if (radLabel) radLabel.textContent = `${obj.radius} metros`;
+  if (roundWinIn) roundWinIn.value = obj.roundWindow || '02:00 a 03:00 hs';
+  if (roundTolIn) roundTolIn.value = obj.roundTolerance || 15;
   if (supObj) supObj.textContent = obj.name;
 
   const tbody = document.getElementById('checkpoints-table-tbody');
@@ -1473,9 +1507,17 @@ function initObjectivesActions() {
     const obj = getActiveObjective();
     obj.name = document.getElementById('obj-input-name')?.value.trim() || obj.name;
     obj.address = document.getElementById('obj-input-address')?.value.trim() || obj.address;
+    obj.roundWindow = document.getElementById('obj-round-window')?.value.trim() || '02:00 a 03:00 hs';
+    obj.roundTolerance = parseInt(document.getElementById('obj-round-tolerance')?.value || '15', 10);
+    store.activeRounds.forEach(r => {
+      if (r.objective === obj.name) {
+        r.schedule = `${obj.roundWindow} (±${obj.roundTolerance}m)`;
+      }
+    });
     saveStore();
     renderScreen9Objectives();
-    showLiveToast(`✅ Geocerca de ${obj.name} (${obj.radius}m) guardada y sincronizada.`, '#15803d');
+    renderScreen7Rounds();
+    showLiveToast(`✅ Geocerca (${obj.radius}m) y tolerancia de ronda (${obj.roundWindow} ±${obj.roundTolerance}m) guardadas.`, '#15803d');
   });
 
   document.getElementById('btn-add-checkpoint')?.addEventListener('click', () => {
@@ -1623,16 +1665,39 @@ function renderScreen10Reports() {
       tr.addEventListener('click', () => {
         const r = rows[parseInt(tr.getAttribute('data-report-idx'), 10)];
         if (!r) return;
+        const f1 = r.photoFace || createEvidenceSvgDataUri('face', r.guardName, r.legajo);
+        const f2 = r.photoTorso || createEvidenceSvgDataUri('torso', r.guardName, r.legajo);
+        const f3 = r.photoBadge || createEvidenceSvgDataUri('badge', r.guardName, r.legajo);
+        const f4 = r.photoBoots || createEvidenceSvgDataUri('boots', r.guardName, r.legajo);
         openModal(
-          `📄 Acta de Auditoría — ${r.guardName} (Legajo #${r.legajo})`,
+          `📄 Acta de Auditoría y Evidencias Fotográficas (RF-12) — ${r.guardName} (Legajo #${r.legajo})`,
           `
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.86rem;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.86rem; margin-bottom:14px;">
               <div><strong>Fecha:</strong> ${r.date}</div>
               <div><strong>Objetivo:</strong> ${r.objective}</div>
               <div><strong>Hora Entrada (NTP):</strong> ${r.checkIn}</div>
               <div><strong>Hora Salida (NTP):</strong> ${r.checkOut}</div>
               <div><strong>Dictamen:</strong> <span class="status-pill ${r.statusClass}">${r.status}</span></div>
               <div><strong>Observaciones:</strong> ${r.notes}</div>
+            </div>
+            <strong style="display:block; font-size:0.85rem; margin-bottom:8px; color:#0f172a;">🔗 Enlaces Directos a las 4 Evidencias Fotográficas Almacenadas (RF-12):</strong>
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
+              <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; text-align:center;">
+                <img src="${f1}" style="width:100%; height:95px; object-fit:cover; border-radius:6px; margin-bottom:6px;" />
+                <a href="${f1}" download="Evidencia_1_Rostro_${r.legajo}.jpg" style="font-size:0.76rem; font-weight:700; color:#1d4ed8; text-decoration:underline;">🔗 Foto 1: Rostro</a>
+              </div>
+              <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; text-align:center;">
+                <img src="${f2}" style="width:100%; height:95px; object-fit:cover; border-radius:6px; margin-bottom:6px;" />
+                <a href="${f2}" download="Evidencia_2_Torso_${r.legajo}.jpg" style="font-size:0.76rem; font-weight:700; color:#1d4ed8; text-decoration:underline;">🔗 Foto 2: Torso</a>
+              </div>
+              <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; text-align:center;">
+                <img src="${f3}" style="width:100%; height:95px; object-fit:cover; border-radius:6px; margin-bottom:6px;" />
+                <a href="${f3}" download="Evidencia_3_Credencial_${r.legajo}.jpg" style="font-size:0.76rem; font-weight:700; color:#1d4ed8; text-decoration:underline;">🔗 Foto 3: Credencial</a>
+              </div>
+              <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; text-align:center;">
+                <img src="${f4}" style="width:100%; height:95px; object-fit:cover; border-radius:6px; margin-bottom:6px;" />
+                <a href="${f4}" download="Evidencia_4_Calzado_${r.legajo}.jpg" style="font-size:0.76rem; font-weight:700; color:#1d4ed8; text-decoration:underline;">🔗 Foto 4: Calzado</a>
+              </div>
             </div>
           `
         );
@@ -1722,19 +1787,37 @@ function initReportsActions() {
   });
 
   document.getElementById('btn-export-xlsx')?.addEventListener('click', () => {
-    const headers = ['Fecha', 'Vigilador', 'Legajo', 'Objetivo', 'Entrada', 'Salida', 'Estado', 'Observaciones'];
+    const { url } = getSupabaseConfig();
+    const headers = [
+      'Fecha', 'Vigilador', 'Legajo', 'Objetivo', 'Entrada', 'Salida', 'Estado', 'Observaciones',
+      'Evidencia_Foto1_Rostro', 'Evidencia_Foto2_Torso', 'Evidencia_Foto3_Credencial', 'Evidencia_Foto4_Calzado'
+    ];
     const csvRows = [
       headers.join(','),
-      ...store.reportsHistory.map(r =>
-        [r.date, `"${r.guardName}"`, r.legajo, `"${r.objective}"`, r.checkIn, r.checkOut, r.status, `"${r.notes}"`].join(',')
-      )
+      ...store.reportsHistory.map(r => {
+        const baseLink = `${url}/rest/v1/checkins?legajo=eq.${r.legajo}&select=`;
+        return [
+          r.date,
+          `"${r.guardName}"`,
+          r.legajo,
+          `"${r.objective}"`,
+          r.checkIn,
+          r.checkOut,
+          r.status,
+          `"${r.notes}"`,
+          `"${baseLink}photo_face"`,
+          `"${baseLink}photo_torso"`,
+          `"${baseLink}photo_badge"`,
+          `"${baseLink}photo_boots"`
+        ].join(',');
+      })
     ];
     const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'Reporte_Asistencia_SGGuard.csv';
+    a.download = 'Reporte_Asistencia_SGGuard_Con_Evidencias.csv';
     a.click();
-    showLiveToast('📗 Archivo Excel (.csv) descargado correctamente.', '#15803d');
+    showLiveToast('📗 Archivo Excel (.csv) descargado con enlaces directos a las 4 evidencias fotográficas (RF-12).', '#15803d');
   });
 
   document.getElementById('btn-export-pdf')?.addEventListener('click', () => {

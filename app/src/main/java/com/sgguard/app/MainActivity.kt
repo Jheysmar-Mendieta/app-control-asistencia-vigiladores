@@ -10,8 +10,12 @@ import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -98,6 +102,59 @@ class MainActivity : AppCompatActivity() {
 
         requestAppPermissionsIfNeeded()
         startLiveGpsTracking()
+        registerAutoBackgroundSyncOnReconnect()
+    }
+
+    /**
+     * RF-08: Sincronización automática en segundo plano en cuanto el dispositivo recupere
+     * conectividad de datos móviles o Wi-Fi, más alerta inmediata si el supervisor pidió repetir foto (RF-11).
+     */
+    private fun registerAutoBackgroundSyncOnReconnect() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (activeSession != null && db.getPendingSyncCount() > 0) {
+                        SupabaseRepository.syncPendingQueueAsync(
+                            context = this@MainActivity,
+                            db = db,
+                            onRetakeAlert = { notice ->
+                                runOnUiThread { showSupervisorRetakeAlert(notice) }
+                            },
+                            onComplete = { syncedCount, msg ->
+                                if (syncedCount > 0) {
+                                    runOnUiThread {
+                                        Toast.makeText(this@MainActivity, "🔄 Auto-Sync RF-08: $msg", Toast.LENGTH_SHORT).show()
+                                        if (currentScreen == ScreenState.SCREEN_2_HOME || currentScreen == ScreenState.SCREEN_3_HISTORY) {
+                                            navigateTo(currentScreen)
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            })
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showSupervisorRetakeAlert(notice: String) {
+        AlertDialog.Builder(this)
+            .setTitle("📷 Alerta de Supervisión (RF-11)")
+            .setMessage("$notice\n\n¿Deseas abrir la cámara en vivo ahora para repetir la fotografía observada?")
+            .setPositiveButton("Tomar Foto Nueva") { _, _ ->
+                isCheckInFlow = true
+                currentCameraStep = when {
+                    notice.contains("Foto 2", true) || notice.contains("Torso", true) -> 2
+                    notice.contains("Foto 3", true) || notice.contains("Credencial", true) -> 3
+                    notice.contains("Foto 4", true) || notice.contains("Calzado", true) -> 4
+                    else -> 1
+                }
+                navigateTo(ScreenState.SCREEN_4_CAMERA)
+            }
+            .setNegativeButton("Más tarde", null)
+            .show()
     }
 
     private fun requestAppPermissionsIfNeeded() {
@@ -121,8 +178,23 @@ class MainActivity : AppCompatActivity() {
         }
         try {
             val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            var gpsFixReceived = false
+            // Caso Borde Sección 6: Subsuelos o Ubicaciones sin Coordenadas GPS (Timeout de 15 segundos)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!gpsFixReceived) {
+                    val lastLoc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                        ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                    if (lastLoc != null) {
+                        currentLat = lastLoc.latitude
+                        currentLng = lastLoc.longitude
+                        recalculateGeofenceDistance()
+                    }
+                }
+            }, 15_000L)
+
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
+                    gpsFixReceived = true
                     currentLat = location.latitude
                     currentLng = location.longitude
                     // Sección 5: Detección de estado de Mock Location (GPS falso)
@@ -618,12 +690,19 @@ class MainActivity : AppCompatActivity() {
                 subtitle = "Registros por sincronizar (Toca para subir a Supabase)",
                 onClick = {
                     Toast.makeText(this@MainActivity, "Sincronizando cola local SQLite con Supabase...", Toast.LENGTH_SHORT).show()
-                    SupabaseRepository.syncPendingQueueAsync(this@MainActivity, db) { _, msg ->
-                        runOnUiThread {
-                            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
-                            navigateTo(ScreenState.SCREEN_2_HOME)
+                    SupabaseRepository.syncPendingQueueAsync(
+                        context = this@MainActivity,
+                        db = db,
+                        onRetakeAlert = { notice ->
+                            runOnUiThread { showSupervisorRetakeAlert(notice) }
+                        },
+                        onComplete = { _, msg ->
+                            runOnUiThread {
+                                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                                navigateTo(ScreenState.SCREEN_2_HOME)
+                            }
                         }
-                    }
+                    )
                 }
             )
         )
@@ -1382,10 +1461,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun promptScanQrCheckpoint(checkpointId: String, checkpointName: String) {
+        val dialogLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(6))
+        }
         val incidentInput = EditText(this).apply {
             hint = "Opcional: Novedad o anomalía (ej. candado roto)"
-            setPadding(dp(20), dp(14), dp(20), dp(14))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
+        var attachedAnomalyPhotoPath = ""
+        val attachPhotoCheck = CheckBox(this).apply {
+            text = "📷 Adjuntar foto en vivo de la anomalía (RF-13)"
+            setTextColor(Color.parseColor("#0F172A"))
+            setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked) {
+                    val report = activeCameraView?.captureAndAnalyzePhoto(1)
+                    attachedAnomalyPhotoPath = report?.savedFilePath ?: ""
+                    Toast.makeText(this@MainActivity, "📷 Foto de anomalía capturada del visor en vivo.", Toast.LENGTH_SHORT).show()
+                } else {
+                    attachedAnomalyPhotoPath = ""
+                }
+            }
+        }
+        dialogLayout.addView(incidentInput)
+        dialogLayout.addView(attachPhotoCheck)
 
         AlertDialog.Builder(this)
             .setTitle("Escanear QR: $checkpointName")
@@ -1394,11 +1493,16 @@ class MainActivity : AppCompatActivity() {
                         "Timestamp Securizado: ${NtpTimeGuardian.getShortTime()} hs\n" +
                         "Coordenadas GPS: ${"%.5f".format(currentLat)}, ${"%.5f".format(currentLng)}"
             )
-            .setView(incidentInput)
+            .setView(dialogLayout)
             .setPositiveButton("Confirmar Escaneo QR") { _, _ ->
                 val shortTime = NtpTimeGuardian.getShortTime()
                 val online = SupabaseRepository.isNetworkAvailable(this)
-                val notes = incidentInput.text.toString().trim()
+                val rawNotes = incidentInput.text.toString().trim()
+                val notes = if (attachedAnomalyPhotoPath.isNotBlank()) {
+                    "${rawNotes.ifBlank { "Anomalía reportada" }} [Foto adjunta]"
+                } else {
+                    rawNotes
+                }
 
                 db.completePatrolCheckpoint(
                     checkpointId = checkpointId,
@@ -1417,8 +1521,8 @@ class MainActivity : AppCompatActivity() {
                     subtitle = "Punto: $checkpointName",
                     timestampDisplay = NtpTimeGuardian.getFormattedTimestamp(),
                     timestampIso = NtpTimeGuardian.getIsoTimestamp(),
-                    legajo = activeSession?.legajo ?: "12345",
-                    guardName = activeSession?.fullName ?: "Juan Pérez",
+                    legajo = activeSession?.legajo ?: "1001",
+                    guardName = activeSession?.fullName ?: "Vigilador",
                     objectiveId = selectedObjective?.id ?: "OBJ-001",
                     objectiveName = selectedObjective?.name ?: "Planta Zárate",
                     gpsLat = currentLat,
@@ -1428,7 +1532,7 @@ class MainActivity : AppCompatActivity() {
                     mockGpsDetected = isMockGpsDetected,
                     isUnscheduledCoverage = isUnscheduledCoverage,
                     notes = notes.ifBlank { "Checkpoint QR verificado sin anomalías." },
-                    photoFacePath = "",
+                    photoFacePath = attachedAnomalyPhotoPath,
                     photoTorsoPath = "",
                     photoBadgePath = "",
                     photoBootsPath = "",

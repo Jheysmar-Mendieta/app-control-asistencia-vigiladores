@@ -477,12 +477,20 @@
               <input type="text" class="input-control" id="form-guard-password" value="123456" placeholder="Contraseña para el login móvil" />
             </div>
             <div class="form-group">
-              <label>Objetivo*</label>
+              <label>Objetivo Principal*</label>
               <select class="select-control" id="form-guard-objective">
                 <option value="Planta Zárate">Planta Zárate</option>
                 <option value="Planta Campana">Planta Campana</option>
                 <option value="Oficina central">Oficina central</option>
               </select>
+            </div>
+            <div class="form-group">
+              <label>Matriz de Asignaciones Multi-Objetivo (RF-10: Uno o más objetivos)</label>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.78rem;">
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Planta Zárate" checked /> Planta Zárate</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Planta Campana" /> Planta Campana</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Oficina central" /> Oficina central</label>
+              </div>
             </div>
             <div class="form-group">
               <label>Turno*</label>
@@ -571,10 +579,19 @@
           </div>
         </div>
 
-        <!-- Checkpoints y Puntos QR Asociados (Screen 9.pdf) -->
+        <!-- Checkpoints y Puntos QR Asociados + Configuración de Rondas (RF-14 - Screen 9.pdf) -->
         <div class="white-panel">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <h3>Checkpoints y Puntos QR Asociados</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3>Checkpoints QR y Configuración de Rondas (RF-14)</h3>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:0.8rem;">
+                <label><strong>Ventana Horaria de Ronda:</strong></label>
+                <input type="text" class="input-control" id="obj-round-window" value="02:00 a 03:00 hs" style="width:140px; padding:4px 8px;" />
+                <label><strong>Tolerancia de Horario:</strong></label>
+                <input type="number" class="input-control" id="obj-round-tolerance" value="15" min="5" max="60" style="width:70px; padding:4px 8px;" />
+                <span>minutos</span>
+              </div>
+            </div>
             <div style="display:flex; gap:10px;">
               <button class="btn-blue" id="btn-add-checkpoint">+ Agregar Checkpoint</button>
               <button class="btn-dark" id="btn-print-qr">🖨️ Imprimir Láminas de Códigos QR</button>

@@ -173,12 +173,15 @@ object SupabaseRepository {
 
     /**
      * Sincroniza la cola local SQLite con Supabase PostgreSQL en segundo plano:
-     * 1. Usa `on_conflict=guid` y `Prefer: resolution=merge-duplicates` para idempotencia estricta.
-     * 2. Incluye las 4 fotos reales tomadas desde la cámara del celular para que aparezcan en vivo en la Web.
+     * 1. Usa `on_conflict=guid` y `Prefer: resolution=merge-duplicates` para idempotencia estricta (Sección 6).
+     * 2. Reintentos exponenciales (1s, 2s, 4s) ante microcortes de señal (Sección 6: Operación Offline Prolongada).
+     * 3. Si hay 20+ marcaciones acumuladas (Sección 6), envía primero los metadatos JSON livianos (prioridad alta)
+     *    y en segunda pasada sube las imágenes pesadas sin ahogar el ancho de banda móvil.
      */
     fun syncPendingQueueAsync(
         context: Context,
         db: GuardOfflineDatabase,
+        onRetakeAlert: ((photoNotice: String) -> Unit)? = null,
         onComplete: (syncedCount: Int, statusMessage: String) -> Unit
     ) {
         Thread {
@@ -192,9 +195,16 @@ object SupabaseRepository {
             val anonKey = getSupabaseAnonKey(context)
             var syncedCount = 0
 
+            // Caso Borde Sección 6: Acumulación de 20+ Marcaciones Locales -> Prioridad alta a metadatos JSON livianos
+            if (pending.size >= 20 && baseUrl.startsWith("http")) {
+                for (record in pending) {
+                    pushRecordWithExponentialBackoff(baseUrl, anonKey, record, includePhotos = false)
+                }
+            }
+
             for (record in pending) {
                 val pushedRemotely = if (baseUrl.startsWith("http")) {
-                    pushRecordToSupabase(baseUrl, anonKey, record)
+                    pushRecordWithExponentialBackoff(baseUrl, anonKey, record, includePhotos = true)
                 } else {
                     Thread.sleep(200)
                     true
@@ -207,7 +217,10 @@ object SupabaseRepository {
             }
 
             if (baseUrl.startsWith("http")) {
-                pullSupervisorReviewsFromSupabase(baseUrl, anonKey, db)
+                val retakeNotice = pullSupervisorReviewsFromSupabase(baseUrl, anonKey, db)
+                if (!retakeNotice.isNullOrBlank()) {
+                    onRetakeAlert?.invoke(retakeNotice)
+                }
             }
 
             val msg = if (baseUrl.startsWith("http")) {
@@ -223,7 +236,30 @@ object SupabaseRepository {
         }.start()
     }
 
-    private fun pushRecordToSupabase(baseUrl: String, anonKey: String, record: HistoryRecord): Boolean {
+    private fun pushRecordWithExponentialBackoff(
+        baseUrl: String,
+        anonKey: String,
+        record: HistoryRecord,
+        includePhotos: Boolean
+    ): Boolean {
+        val backoffDelaysMs = listOf(0L, 1000L, 2000L, 4000L)
+        for (delayMs in backoffDelaysMs) {
+            if (delayMs > 0) {
+                try { Thread.sleep(delayMs) } catch (_: Exception) {}
+            }
+            if (pushRecordToSupabase(baseUrl, anonKey, record, includePhotos)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun pushRecordToSupabase(
+        baseUrl: String,
+        anonKey: String,
+        record: HistoryRecord,
+        includePhotos: Boolean = true
+    ): Boolean {
         return try {
             val isPatrol = record.category == "PATRULLAJE"
             val endpoint = if (isPatrol) {
@@ -252,11 +288,11 @@ object SupabaseRepository {
                     put("approval_status", "APROBADO")
                 }
             } else {
-                // Sección 5: Compresión diferenciada (85% Rostro y Credencial, 60% Torso y Calzado)
-                val faceDataUri = encodePhotoFileToDataUri(record.photoFacePath, 82)
-                val torsoDataUri = encodePhotoFileToDataUri(record.photoTorsoPath, 60)
-                val badgeDataUri = encodePhotoFileToDataUri(record.photoBadgePath, 82)
-                val bootsDataUri = encodePhotoFileToDataUri(record.photoBootsPath, 60)
+                // Sección 5: Compresión diferenciada (82-85% Rostro y Credencial, 60% Torso y Calzado)
+                val faceDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoFacePath, 82) else ""
+                val torsoDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoTorsoPath, 60) else ""
+                val badgeDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoBadgePath, 82) else ""
+                val bootsDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoBootsPath, 60) else ""
 
                 JSONObject().apply {
                     put("id", record.id)
@@ -312,9 +348,14 @@ object SupabaseRepository {
         }
     }
 
-    private fun pullSupervisorReviewsFromSupabase(baseUrl: String, anonKey: String, db: GuardOfflineDatabase) {
+    private fun pullSupervisorReviewsFromSupabase(
+        baseUrl: String,
+        anonKey: String,
+        db: GuardOfflineDatabase
+    ): String? {
+        var retakeAlertMessage: String? = null
         try {
-            val endpoint = "$baseUrl/rest/v1/checkins?select=guid,review_status&limit=50"
+            val endpoint = "$baseUrl/rest/v1/checkins?select=guid,review_status,review_notes&limit=50"
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
@@ -331,10 +372,14 @@ object SupabaseRepository {
                     val obj = arr.getJSONObject(i)
                     val guid = obj.optString("guid")
                     val status = obj.optString("review_status")
+                    val notes = obj.optString("review_notes", "")
                     val mapped = when (status) {
                         "APROBADO", "APROBADO_EXCEPCIONAL" -> "Approved"
                         "RECHAZADO", "RETOMAR_FOTO" -> "Rejected"
                         else -> "Pending sync"
+                    }
+                    if (status == "RETOMAR_FOTO" && retakeAlertMessage == null) {
+                        retakeAlertMessage = notes.ifBlank { "El supervisor solicitó repetir una fotografía desde la cámara en vivo." }
                     }
                     if (guid.isNotBlank()) {
                         db.updateReviewStatusByGuid(guid, mapped)
@@ -344,5 +389,6 @@ object SupabaseRepository {
             conn.disconnect()
         } catch (_: Exception) {
         }
+        return retakeAlertMessage
     }
 }
