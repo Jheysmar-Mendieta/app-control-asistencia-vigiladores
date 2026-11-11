@@ -1,6 +1,6 @@
 -- ============================================================================
 -- SG-GUARD | CONTROL Y SEGURIDAD - ESQUEMA OFICIAL POSTGRESQL PARA SUPABASE
--- Conecta la App Móvil Android (Kotlin + SQLite Offline-First) y el Backoffice Web
+-- Conecta en TIEMPO REAL la App Móvil Android (Kotlin) y el Backoffice Web
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS public.checkins (
   within_geofence BOOLEAN DEFAULT TRUE,
   geofence_status TEXT DEFAULT 'DENTRO_DE_RADIO',
   mock_location_detected BOOLEAN DEFAULT FALSE,
+  -- Fotos reales tomadas desde la cámara del celular (Base64 / URL)
   photo_ref TEXT,
   photo_face TEXT,
   photo_torso TEXT,
@@ -100,7 +101,7 @@ CREATE TABLE IF NOT EXISTS public.patrol_scans (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 6. POLÍTICAS RLS PARA OPERACIÓN MÓVIL Y BACKOFFICE WEB
+-- 6. POLÍTICAS RLS ABIERTAS PARA SINCRONIZACIÓN ENTRE EL CELULAR Y LA WEB
 ALTER TABLE public.objectives ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.checkins ENABLE ROW LEVEL SECURITY;
@@ -118,7 +119,32 @@ CREATE POLICY "Public access checkins" ON public.checkins FOR ALL USING (true) W
 DROP POLICY IF EXISTS "Public access patrol_scans" ON public.patrol_scans;
 CREATE POLICY "Public access patrol_scans" ON public.patrol_scans FOR ALL USING (true) WITH CHECK (true);
 
--- 7. DATOS INICIALES (SEED SEGÚN BOCETOS SCREEN 1..10)
+-- 7. HABILITAR SUPABASE REALTIME (WEBSOCKETS EN VIVO PARA LA WEB Y EL CELULAR)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'checkins'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.checkins;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'patrol_scans'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.patrol_scans;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'guards'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.guards;
+  END IF;
+END $$;
+
+-- 8. DATOS INICIALES (SEED SEGÚN BOCETOS SCREEN 1..10)
 INSERT INTO public.objectives (id, code, name, address, lat, lng, geofence_radius)
 VALUES
   ('OBJ-001', 'ZAR-01', 'Planta Zárate', 'Ruta Nacional 9, Km 84, Zárate, Buenos Aires', -34.09845, -59.02847, 200),

@@ -464,3 +464,4 @@ class CameraAnalyzerView @JvmOverloads constructor(
         }
     }
 }
+

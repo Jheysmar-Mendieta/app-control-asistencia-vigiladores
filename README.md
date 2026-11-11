@@ -33,3 +33,4 @@ Esta carpeta es simultáneamente un **Proyecto de Android Studio** listo para ab
 3. **Conectar a tu Proyecto Supabase (PostgreSQL)**:
    - Ejecuta el contenido de [`supabase/schema.sql`](supabase/schema.sql) en el **SQL Editor** de tu proyecto en Supabase.
    - Ingresa tu `SUPABASE_URL` y `SUPABASE_ANON_KEY` en la pestaña **Configuración (Supabase)** del Backoffice Web (`index.html`) y en el botón **Configurar conexión Supabase** de la App Android.
+

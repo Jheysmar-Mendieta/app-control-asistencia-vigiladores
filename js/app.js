@@ -212,6 +212,20 @@ let roundsMap = null;
 let geofenceMap = null;
 let geofenceCircle = null;
 let selectedRoundIndex = 0;
+let supabaseRealtimeClient = null;
+let realtimeChannel = null;
+
+function showLiveToast(message, bgColor = '#0f172a') {
+  const container = document.getElementById('live-toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.style.cssText = `background:${bgColor}; color:#fff; padding:12px 18px; border-radius:10px; font-size:0.85rem; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.22); border-left:4px solid #38bdf8; max-width:360px;`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+  }, 5000);
+}
 
 function loadStore() {
   try {
@@ -246,13 +260,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderAll();
 
-  // Polling periódico a Supabase si está configurado
+  const initialCfg = getSupabaseConfig();
+  if (initialCfg.url && initialCfg.key) {
+    connectSupabaseRealtime(initialCfg.url, initialCfg.key);
+    pullFromSupabase(initialCfg.url, initialCfg.key, false);
+  }
+
+  // Sincronización continua cada 3 segundos como respaldo al canal WebSocket Realtime
   setInterval(() => {
     const cfg = getSupabaseConfig();
-    if (cfg.url && cfg.key) {
+    if (cfg.url) {
       pullFromSupabase(cfg.url, cfg.key, false);
     }
-  }, 10000);
+  }, 3000);
 });
 
 function renderAll() {
@@ -403,7 +423,7 @@ function renderScreen6ReviewTray() {
       sub: '(Referencia Oficial)',
       pill: '✓ Válido',
       pillWarn: false,
-      img: createEvidenceSvgDataUri('ref', item.guardName, item.legajo),
+      img: item.photoRef || createEvidenceSvgDataUri('ref', item.guardName, item.legajo),
       desc: 'Imagen del legajo registrado en el sistema.',
       highlight: ''
     },
@@ -413,7 +433,7 @@ function renderScreen6ReviewTray() {
       sub: `(Match Facial: ${item.faceMatch}%)`,
       pill: '✓ Coincide',
       pillWarn: false,
-      img: createEvidenceSvgDataUri('face', item.guardName, item.legajo),
+      img: item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo),
       desc: 'Detección facial completada.',
       highlight: `Match: ${item.faceMatch}%`
     },
@@ -423,7 +443,7 @@ function renderScreen6ReviewTray() {
       sub: '(Uniforme y Chaleco)',
       pill: '✓ Válido',
       pillWarn: false,
-      img: createEvidenceSvgDataUri('torso', item.guardName, item.legajo),
+      img: item.photoTorso || createEvidenceSvgDataUri('torso', item.guardName, item.legajo),
       desc: 'Uniforme completo y chaleco reflectivo.',
       highlight: ''
     },
@@ -433,7 +453,7 @@ function renderScreen6ReviewTray() {
       sub: '(OCR: Validado)',
       pill: '✓ Válido',
       pillWarn: false,
-      img: createEvidenceSvgDataUri('badge', item.guardName, item.legajo),
+      img: item.photoBadge || createEvidenceSvgDataUri('badge', item.guardName, item.legajo),
       desc: 'Credencial leída y verificada mediante OCR.',
       highlight: ''
     },
@@ -443,7 +463,7 @@ function renderScreen6ReviewTray() {
       sub: '(Borceguíes de Seguridad)',
       pill: item.bootsOk ? '✓ Válido' : '⚠ Revisar',
       pillWarn: !item.bootsOk,
-      img: createEvidenceSvgDataUri('boots', item.guardName, item.legajo, !item.bootsOk),
+      img: item.photoBoots || createEvidenceSvgDataUri('boots', item.guardName, item.legajo, !item.bootsOk),
       desc: item.bootsOk ? 'Calzado de seguridad verificado.' : 'Alerta precalificación: verificar calzado reglamentario.',
       highlight: ''
     }
@@ -868,6 +888,7 @@ function initSupabaseConfigActions() {
     localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url, key }));
     refreshSupabaseStatusBadge();
     if (url && key) {
+      connectSupabaseRealtime(url, key);
       pullFromSupabase(url, key, true);
     } else {
       alert('Configuración local guardada.');
@@ -909,49 +930,128 @@ function refreshSupabaseStatusBadge() {
   }
 }
 
+function connectSupabaseRealtime(url, key) {
+  if (!window.supabase || !url || !key) return;
+  try {
+    if (realtimeChannel && supabaseRealtimeClient) {
+      supabaseRealtimeClient.removeChannel(realtimeChannel);
+    }
+    supabaseRealtimeClient = window.supabase.createClient(url, key);
+    realtimeChannel = supabaseRealtimeClient
+      .channel('sgguard-postgres-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'checkins' },
+        payload => {
+          if (payload.new) {
+            ingestCheckinRowFromPhone(payload.new, true);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'patrol_scans' },
+        payload => {
+          if (payload.new) {
+            ingestPatrolScanRowFromPhone(payload.new, true);
+          }
+        }
+      )
+      .subscribe();
+  } catch (e) {
+    console.warn('Realtime fallback to 3s polling:', e);
+  }
+}
+
+function ingestCheckinRowFromPhone(row, showNotification = false) {
+  if (!row || !row.guid) return false;
+  if (row.review_status && row.review_status !== 'PENDIENTE') return false;
+  const exists = store.pendingCheckins.some(c => c.guid === row.guid);
+  if (exists) return false;
+
+  store.pendingCheckins.unshift({
+    id: row.id || ('CHK-' + Date.now()),
+    guid: row.guid,
+    legajo: row.legajo || '12345',
+    guardName: row.guard_name || 'Juan Pérez',
+    objectiveName: row.objective_name || 'Planta Zárate',
+    shift: row.shift || '22:00 a 06:00',
+    time: ((row.timestamp_ntp || '').split(' ')[1] || new Date().toTimeString().slice(0, 5)) + ' hs',
+    gpsOk: row.within_geofence !== false,
+    gpsLabel: row.within_geofence !== false ? 'GPS: En rango (OK) ✓' : 'GPS: Fuera de Radio ⚠',
+    faceMatch: row.face_match_score || 94,
+    torsoOk: true,
+    badgeOcrOk: true,
+    bootsOk: row.boots_compliance !== false,
+    photoRef: row.photo_ref || '',
+    photoFace: row.photo_face || '',
+    photoTorso: row.photo_torso || '',
+    photoBadge: row.photo_badge || '',
+    photoBoots: row.photo_boots || '',
+    notes: row.notes || ''
+  });
+  store.pendingQueueIndex = 0;
+  saveStore();
+  renderAll();
+  if (showNotification) {
+    showLiveToast(`📲 Nuevo ${row.type || 'Fichaje'} en vivo desde el celular de ${row.guard_name} (Legajo ${row.legajo})`, '#15803d');
+  }
+  return true;
+}
+
+function ingestPatrolScanRowFromPhone(row, showNotification = false) {
+  if (!row || !row.checkpoint_name) return false;
+  const targetRound = store.activeRounds[0];
+  if (!targetRound) return false;
+  const scanTime = ((row.scanned_at || '').split(' ')[1] || new Date().toTimeString().slice(0, 5)) + ' hs';
+  const matchCp = targetRound.checkpoints.find(c =>
+    c.name.toLowerCase().includes(row.checkpoint_name.toLowerCase())
+  );
+  if (matchCp && !matchCp.done) {
+    matchCp.done = true;
+    matchCp.time = scanTime;
+    matchCp.gps = row.gps_status === 'OK' ? 'GPS: OK' : 'GPS: Fuera de Radio';
+    const doneCount = targetRound.checkpoints.filter(c => c.done).length;
+    targetRound.progress = `${doneCount} / ${targetRound.checkpoints.length} puntos`;
+    if (doneCount === targetRound.checkpoints.length) {
+      targetRound.statusLabel = 'Completada';
+      targetRound.statusClass = 'green';
+    }
+    saveStore();
+    renderAll();
+    if (showNotification) {
+      showLiveToast(`📍 Punto QR escaneado en vivo desde el celular: ${row.checkpoint_name} (${scanTime})`, '#1d4ed8');
+    }
+    return true;
+  }
+  return false;
+}
+
 async function pullFromSupabase(url, key, notifyUser = false) {
   try {
-    const res = await fetch(`${url}/rest/v1/checkins?select=*&order=created_at.desc&limit=20`, {
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`
-      }
-    });
+    const headers = key ? { apikey: key, Authorization: `Bearer ${key}` } : {};
+    const res = await fetch(`${url}/rest/v1/checkins?select=*&order=created_at.desc&limit=20`, { headers });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
 
     let added = 0;
     data.forEach(row => {
-      if (row.review_status === 'PENDIENTE') {
-        const exists = store.pendingCheckins.some(c => c.guid === row.guid);
-        if (!exists) {
-          store.pendingCheckins.unshift({
-            id: row.id,
-            guid: row.guid,
-            legajo: row.legajo,
-            guardName: row.guard_name,
-            objectiveName: row.objective_name,
-            shift: row.shift || '22:00 a 06:00',
-            time: (row.timestamp_ntp || '').split(' ')[1] || '22:01 hs',
-            gpsOk: row.within_geofence !== false,
-            gpsLabel: row.within_geofence !== false ? 'GPS: En rango (OK) ✓' : 'GPS: Fuera de Radio ⚠',
-            faceMatch: row.face_match_score || 94,
-            torsoOk: true,
-            badgeOcrOk: true,
-            bootsOk: row.boots_compliance !== false,
-            notes: row.notes || ''
-          });
-          added++;
-        }
+      if (ingestCheckinRowFromPhone(row, !notifyUser)) {
+        added++;
       }
     });
 
-    if (added > 0) {
-      saveStore();
-      renderAll();
+    // Consultar también escaneos QR de patrullaje en vivo
+    const resPatrol = await fetch(`${url}/rest/v1/patrol_scans?select=*&order=created_at.desc&limit=20`, { headers });
+    if (resPatrol.ok) {
+      const patrolData = await resPatrol.json();
+      patrolData.forEach(row => {
+        ingestPatrolScanRowFromPhone(row, !notifyUser);
+      });
     }
+
     if (notifyUser) {
-      alert(`Sincronización con Supabase completada (${data.length} registros verificados, ${added} nuevos en bandeja).`);
+      showLiveToast(`✅ Conectado en tiempo real a PostgreSQL (${data.length} registros sincronizados, ${added} nuevos)`, '#15803d');
     }
   } catch (err) {
     if (notifyUser) {
@@ -1002,3 +1102,4 @@ async function pushGuardToSupabase(guardObj) {
     });
   } catch (_) {}
 }
+

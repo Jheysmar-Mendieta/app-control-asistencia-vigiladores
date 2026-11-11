@@ -87,3 +87,4 @@ object CryptoManager {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 }
+

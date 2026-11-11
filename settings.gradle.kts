@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SG-Guard Asistencia y Patrullaje"
 include(":app")
+

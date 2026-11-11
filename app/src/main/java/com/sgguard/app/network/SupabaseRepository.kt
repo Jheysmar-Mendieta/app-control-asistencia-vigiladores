@@ -1,20 +1,26 @@
 package com.sgguard.app.network
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.util.Base64
 import com.sgguard.app.data.GuardOfflineDatabase
 import com.sgguard.app.data.HistoryRecord
 import com.sgguard.app.security.CryptoManager
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Conector REST oficial con Supabase (PostgreSQL + Storage) con soporte Offline-First,
- * Idempotencia por GUID (Sección 6) y Prioridad de Metadatos JSON livianos antes de imágenes.
+ * Conector REST oficial con Supabase (PostgreSQL + Realtime) con soporte Offline-First,
+ * envío de las 4 fotos reales capturadas en el celular (codificadas y comprimidas),
+ * Idempotencia por GUID (Sección 6) y sincronización bidireccional del dictamen del supervisor.
  */
 object SupabaseRepository {
     private const val PREFS_NAME = "sgguard_supabase_config"
@@ -41,7 +47,8 @@ object SupabaseRepository {
     }
 
     fun isConfigured(context: Context): Boolean {
-        return getSupabaseUrl(context).startsWith("https://") && getSupabaseAnonKey(context).isNotBlank()
+        val url = getSupabaseUrl(context)
+        return url.startsWith("http") && (getSupabaseAnonKey(context).isNotBlank() || url.contains(":3000"))
     }
 
     fun isNetworkAvailable(context: Context): Boolean {
@@ -52,9 +59,33 @@ object SupabaseRepository {
     }
 
     /**
-     * Sincroniza la cola local SQLite con Supabase en segundo plano:
-     * 1. Prioriza el envío de metadatos JSON livianos (RF-08 & Sección 6).
-     * 2. Usa `on_conflict=guid` y `Prefer: resolution=merge-duplicates` para idempotencia estricta.
+     * Convierte una foto capturada en el celular a Data URI JPEG compacta para que el
+     * Backoffice Web la muestre en tiempo real en la Bandeja Quíntuple (Screen 6).
+     */
+    private fun encodePhotoFileToDataUri(filePath: String, quality: Int): String {
+        if (filePath.isBlank()) return ""
+        return try {
+            val file = File(filePath)
+            if (!file.exists()) return ""
+            val rawBmp = BitmapFactory.decodeFile(file.absolutePath) ?: return ""
+            val maxDim = 420
+            val ratio = minOf(maxDim.toFloat() / rawBmp.width, maxDim.toFloat() / rawBmp.height, 1f)
+            val targetW = (rawBmp.width * ratio).toInt().coerceAtLeast(1)
+            val targetH = (rawBmp.height * ratio).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(rawBmp, targetW, targetH, true)
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+            "data:image/jpeg;base64,$b64"
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    /**
+     * Sincroniza la cola local SQLite con Supabase PostgreSQL en segundo plano:
+     * 1. Usa `on_conflict=guid` y `Prefer: resolution=merge-duplicates` para idempotencia estricta.
+     * 2. Incluye las 4 fotos reales tomadas desde la cámara del celular para que aparezcan en vivo en la Web.
      */
     fun syncPendingQueueAsync(
         context: Context,
@@ -63,11 +94,6 @@ object SupabaseRepository {
     ) {
         Thread {
             val pending = db.getPendingSyncRecords()
-            if (pending.isEmpty()) {
-                onComplete(0, "La cola local ya está 100% sincronizada.")
-                return@Thread
-            }
-
             if (!isNetworkAvailable(context)) {
                 onComplete(0, "Sin conexión a red. ${pending.size} registros permanecen resguardados en SQLite encriptado.")
                 return@Thread
@@ -78,13 +104,11 @@ object SupabaseRepository {
             var syncedCount = 0
 
             for (record in pending) {
-                var pushedRemotely = false
-                if (baseUrl.startsWith("http") && anonKey.isNotBlank()) {
-                    pushedRemotely = pushRecordToSupabase(baseUrl, anonKey, record)
+                val pushedRemotely = if (baseUrl.startsWith("http")) {
+                    pushRecordToSupabase(baseUrl, anonKey, record)
                 } else {
-                    // Simulación de ACK con servidor central si aún no se cargó URL de proyecto Supabase propio
-                    Thread.sleep(250)
-                    pushedRemotely = true
+                    Thread.sleep(200)
+                    true
                 }
 
                 if (pushedRemotely) {
@@ -93,15 +117,18 @@ object SupabaseRepository {
                 }
             }
 
-            // Consultar dictámenes actualizados desde Supabase si está configurado
-            if (baseUrl.startsWith("http") && anonKey.isNotBlank()) {
+            if (baseUrl.startsWith("http")) {
                 pullSupervisorReviewsFromSupabase(baseUrl, anonKey, db)
             }
 
-            val msg = if (baseUrl.startsWith("http") && anonKey.isNotBlank()) {
-                "Se sincronizaron $syncedCount registros con Supabase PostgreSQL (GUID idempotente)."
+            val msg = if (baseUrl.startsWith("http")) {
+                if (syncedCount > 0) {
+                    "Se subieron $syncedCount registros en tiempo real a PostgreSQL (Supabase) y ya son visibles en la Web."
+                } else {
+                    "Sincronizado con PostgreSQL (Supabase)."
+                }
             } else {
-                "Se sincronizaron $syncedCount registros desde la cola SQLite local."
+                "Cola local procesada ($syncedCount registros). Configura la URL de Supabase para enviarlos a la Web en tiempo real."
             }
             onComplete(syncedCount, msg)
         }.start()
@@ -136,6 +163,12 @@ object SupabaseRepository {
                     put("approval_status", "APROBADO")
                 }
             } else {
+                // Sección 5: Compresión diferenciada (85% Rostro y Credencial, 60% Torso y Calzado)
+                val faceDataUri = encodePhotoFileToDataUri(record.photoFacePath, 82)
+                val torsoDataUri = encodePhotoFileToDataUri(record.photoTorsoPath, 60)
+                val badgeDataUri = encodePhotoFileToDataUri(record.photoBadgePath, 82)
+                val bootsDataUri = encodePhotoFileToDataUri(record.photoBootsPath, 60)
+
                 JSONObject().apply {
                     put("id", record.id)
                     put("guid", record.guid)
@@ -154,6 +187,10 @@ object SupabaseRepository {
                     put("within_geofence", record.withinGeofence)
                     put("geofence_status", if (record.withinGeofence) "DENTRO_DE_RADIO" else "FUERA_DE_RADIO")
                     put("mock_location_detected", record.mockGpsDetected)
+                    put("photo_face", faceDataUri)
+                    put("photo_torso", torsoDataUri)
+                    put("photo_badge", badgeDataUri)
+                    put("photo_boots", bootsDataUri)
                     put("notes", record.notes)
                     put("review_status", "PENDIENTE")
                 }
@@ -161,11 +198,13 @@ object SupabaseRepository {
 
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 8000
+                readTimeout = 8000
                 doOutput = true
-                setRequestProperty("apikey", anonKey)
-                setRequestProperty("Authorization", "Bearer $anonKey")
+                if (anonKey.isNotBlank()) {
+                    setRequestProperty("apikey", anonKey)
+                    setRequestProperty("Authorization", "Bearer $anonKey")
+                }
                 setRequestProperty("Content-Type", "application/json")
                 // Idempotencia en Sincronización (Sección 6 del PDF)
                 setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
@@ -191,8 +230,10 @@ object SupabaseRepository {
                 requestMethod = "GET"
                 connectTimeout = 5000
                 readTimeout = 5000
-                setRequestProperty("apikey", anonKey)
-                setRequestProperty("Authorization", "Bearer $anonKey")
+                if (anonKey.isNotBlank()) {
+                    setRequestProperty("apikey", anonKey)
+                    setRequestProperty("Authorization", "Bearer $anonKey")
+                }
             }
             if (conn.responseCode in 200..299) {
                 val body = conn.inputStream.bufferedReader().use { it.readText() }

@@ -12,3 +12,4 @@ captures/
 # Keep the compiled APK in apk/ tracked in GitHub!
 !apk/
 !apk/*.apk
+

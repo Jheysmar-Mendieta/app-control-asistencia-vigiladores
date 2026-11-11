@@ -607,3 +607,4 @@ class GuardOfflineDatabase(context: Context) :
         writableDatabase.update("patrol_checkpoints", cv, null, null)
     }
 }
+
