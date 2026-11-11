@@ -1,12 +1,15 @@
 /**
- * SG-GUARD | CONTROL Y SEGURIDAD - BACKOFFICE WEB + CONECTOR SUPABASE POSTGRESQL
- * Implementa las Pantallas Screen 6, 7, 8, 9 y 10 de los Bocetos y sincroniza con el APK Android.
+ * SG-GUARD | CONTROL Y SEGURIDAD - BACKOFFICE WEB INTERACTIVO + SUPABASE REALTIME
+ * Mantiene la estética exacta de los Bocetos Screen 6..10 con máxima interactividad.
  */
 
-const STORAGE_KEY = 'SGGUARD_BACKOFFICE_STORE_V1';
+const STORAGE_KEY = 'SGGUARD_BACKOFFICE_STORE_V2';
 const SUPABASE_CFG_KEY = 'SGGUARD_SUPABASE_CFG_V1';
 
-// Generadores de imágenes SVG Data URI realistas para las 5 evidencias de Screen 6 y Avatares de Screen 8
+const DEFAULT_SUPABASE_URL = 'https://cizfsnatlsxlonjshcts.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-';
+
+// Generador de ilustraciones SVG Data URI para las 5 evidencias (Screen 6) y códigos QR (Screen 9)
 function createEvidenceSvgDataUri(kind, nameText = 'Juan Perez', legajoText = '4512', alertMode = false) {
   let svg = '';
   if (kind === 'ref' || kind === 'face') {
@@ -30,7 +33,6 @@ function createEvidenceSvgDataUri(kind, nameText = 'Juan Perez', legajoText = '4
     svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 320">
       <rect width="300" height="320" fill="#1e293b"/>
       <path d="M40 320 L65 115 L115 95 L185 95 L235 115 L260 320 Z" fill="#0f172a"/>
-      <!-- Chaleco reflectivo verde lima (Screen 6.pdf) -->
       <path d="M78 320 L92 115 L130 115 L142 205 L158 205 L170 115 L208 115 L222 320 Z" fill="#a3e635"/>
       <rect x="82" y="215" width="136" height="18" fill="#cbd5e1"/>
       <rect x="80" y="265" width="140" height="18" fill="#cbd5e1"/>
@@ -50,14 +52,12 @@ function createEvidenceSvgDataUri(kind, nameText = 'Juan Perez', legajoText = '4
       <text x="122" y="148" fill="#0f172a" font-family="Arial" font-size="15" font-weight="bold">${nameText}</text>
       <text x="122" y="172" fill="#334155" font-family="Arial" font-size="13" font-weight="bold">Legajo: ${legajoText}</text>
       <text x="122" y="194" fill="#16a34a" font-family="Arial" font-size="11" font-weight="bold">OCR VALIDADO</text>
-      <!-- QR en credencial -->
       <rect x="215" y="138" width="44" height="44" fill="#0f172a"/>
       <rect x="221" y="144" width="12" height="12" fill="#ffffff"/>
       <rect x="241" y="144" width="12" height="12" fill="#ffffff"/>
       <rect x="221" y="164" width="12" height="12" fill="#ffffff"/>
     </svg>`;
   } else {
-    // Calzado / Borceguíes de Seguridad (Screen 6.pdf)
     const bootColor = alertMode ? '#dc2626' : '#18181b';
     svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 320">
       <rect width="300" height="320" fill="#64748b"/>
@@ -73,9 +73,39 @@ function createEvidenceSvgDataUri(kind, nameText = 'Juan Perez', legajoText = '4
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 
-// Datos iniciales exactos según Bocetos Screen 6, 7, 8, 9 y 10
+function generateQrSvgMarkup(codeText) {
+  let seed = 0;
+  for (let i = 0; i < codeText.length; i++) {
+    seed = (seed * 31 + codeText.charCodeAt(i)) % 9973;
+  }
+  let cells = '';
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const isCorner = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+      if (!isCorner && ((r * 13 + c * 7 + seed) % 3 === 0)) {
+        cells += `<rect x="${20 + c * 10}" y="${20 + r * 10}" width="9" height="9" fill="#0f172a"/>`;
+      }
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="120" height="120">
+    <rect width="130" height="130" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+    <rect x="18" y="18" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/>
+    <rect x="26" y="26" width="12" height="12" fill="#0f172a"/>
+    <rect x="84" y="18" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/>
+    <rect x="92" y="26" width="12" height="12" fill="#0f172a"/>
+    <rect x="18" y="84" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/>
+    <rect x="26" y="92" width="12" height="12" fill="#0f172a"/>
+    ${cells}
+  </svg>`;
+}
+
 const INITIAL_STORE = {
   pendingQueueIndex: 0,
+  notifications: [
+    { time: '22:01 hs', text: 'Juan Pérez (4512) envió Check-in desde Planta Zárate', type: 'ok' },
+    { time: '21:50 hs', text: 'Punto QR #3 (Perímetro Este) sincronizado en modo Offline', type: 'info' },
+    { time: '21:30 hs', text: 'Alerta de retraso en ronda de Carlos Ruiz (Planta Zárate)', type: 'warn' }
+  ],
   pendingCheckins: [
     {
       id: 'CHK-4512-01',
@@ -136,11 +166,11 @@ const INITIAL_STORE = {
       statusLabel: 'En Progreso',
       statusClass: 'blue',
       checkpoints: [
-        { name: 'Check 1: Entrada Principal', time: '22:10 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 2: Depósito Norte', time: '22:30 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 3: Perímetro Este', time: '22:50 hs', gps: 'GPS: OK', done: true, offline: true },
-        { name: 'Check 4: Sala de Máquinas', time: '23:15 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', done: false, offline: false }
+        { name: 'Check 1: Entrada Principal', time: '22:10 hs', gps: 'GPS: OK', lat: -34.0992, lng: -59.0286, done: true, offline: false },
+        { name: 'Check 2: Depósito Norte', time: '22:30 hs', gps: 'GPS: OK', lat: -34.0987, lng: -59.0298, done: true, offline: false },
+        { name: 'Check 3: Perímetro Este', time: '22:50 hs', gps: 'GPS: OK', lat: -34.0978, lng: -59.0294, done: true, offline: true },
+        { name: 'Check 4: Sala de Máquinas', time: '23:15 hs', gps: 'GPS: OK', lat: -34.0981, lng: -59.0273, done: true, offline: false },
+        { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false, offline: false }
       ]
     },
     {
@@ -152,11 +182,11 @@ const INITIAL_STORE = {
       statusLabel: 'Completada',
       statusClass: 'green',
       checkpoints: [
-        { name: 'Check 1: Entrada Principal', time: '18:12 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 2: Depósito Norte', time: '18:29 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 3: Perímetro Este', time: '18:48 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 4: Sala de Máquinas', time: '19:05 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 5: Portón Trasero', time: '19:22 hs', gps: 'GPS: OK', done: true, offline: false }
+        { name: 'Check 1: Entrada Principal', time: '18:12 hs', gps: 'GPS: OK', lat: -34.0992, lng: -59.0286, done: true, offline: false },
+        { name: 'Check 2: Depósito Norte', time: '18:29 hs', gps: 'GPS: OK', lat: -34.0987, lng: -59.0298, done: true, offline: false },
+        { name: 'Check 3: Perímetro Este', time: '18:48 hs', gps: 'GPS: OK', lat: -34.0978, lng: -59.0294, done: true, offline: false },
+        { name: 'Check 4: Sala de Máquinas', time: '19:05 hs', gps: 'GPS: OK', lat: -34.0981, lng: -59.0273, done: true, offline: false },
+        { name: 'Check 5: Portón Trasero', time: '19:22 hs', gps: 'GPS: OK', lat: -34.0971, lng: -59.0285, done: true, offline: false }
       ]
     },
     {
@@ -168,36 +198,65 @@ const INITIAL_STORE = {
       statusLabel: 'Alerta: Retraso',
       statusClass: 'red',
       checkpoints: [
-        { name: 'Check 1: Entrada Principal', time: '22:15 hs', gps: 'GPS: OK', done: true, offline: false },
-        { name: 'Check 2: Depósito Norte', time: 'Sin escaneo (+45m)', gps: '--', done: false, offline: false },
-        { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', done: false, offline: false },
-        { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', done: false, offline: false },
-        { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', done: false, offline: false }
+        { name: 'Check 1: Entrada Principal', time: '22:15 hs', gps: 'GPS: OK', lat: -34.0992, lng: -59.0286, done: true, offline: false },
+        { name: 'Check 2: Depósito Norte', time: 'Sin escaneo (+45m)', gps: '--', lat: -34.0987, lng: -59.0298, done: false, offline: false },
+        { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', lat: -34.0978, lng: -59.0294, done: false, offline: false },
+        { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', lat: -34.0981, lng: -59.0273, done: false, offline: false },
+        { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false, offline: false }
       ]
     }
   ],
   guards: [
-    { legajo: '4512', fullName: 'Juan Pérez', dni: '38.291.048', objective: 'Planta Zárate', shift: 'Nocturno (22:00 a 06:00)', status: 'Activo' },
-    { legajo: '3910', fullName: 'Lucas Gómez', dni: '35.109.842', objective: 'Planta Zárate', shift: 'Tarde (14:00 a 22:00)', status: 'Activo' },
-    { legajo: '4892', fullName: 'María Delgado', dni: '40.384.192', objective: 'Planta Campana', shift: 'Mañana (06:00 a 14:00)', status: 'Licencia' },
-    { legajo: '4901', fullName: 'Carlos Ruiz', dni: '36.412.900', objective: 'Planta Zárate', shift: 'Nocturno (22:00 a 06:00)', status: 'Activo' },
-    { legajo: '5120', fullName: 'Sofía González', dni: '39.104.511', objective: 'Oficina central', shift: 'Mañana (06:00 a 14:00)', status: 'Activo' }
+    { legajo: '4512', fullName: 'Juan Pérez', dni: '38.291.048', objective: 'Planta Zárate', shift: 'Nocturno (22:00 a 06:00)', status: 'Activo', customPhoto: '' },
+    { legajo: '3910', fullName: 'Lucas Gómez', dni: '35.109.842', objective: 'Planta Zárate', shift: 'Tarde (14:00 a 22:00)', status: 'Activo', customPhoto: '' },
+    { legajo: '4892', fullName: 'María Delgado', dni: '40.384.192', objective: 'Planta Campana', shift: 'Mañana (06:00 a 14:00)', status: 'Licencia', customPhoto: '' },
+    { legajo: '4901', fullName: 'Carlos Ruiz', dni: '36.412.900', objective: 'Planta Zárate', shift: 'Nocturno (22:00 a 06:00)', status: 'Activo', customPhoto: '' },
+    { legajo: '5120', fullName: 'Sofía González', dni: '39.104.511', objective: 'Oficina central', shift: 'Mañana (06:00 a 14:00)', status: 'Activo', customPhoto: '' }
   ],
-  objectiveConfig: {
-    id: 'OBJ-001',
-    name: 'Planta Zárate',
-    address: 'Ruta Nacional 9, Km 84, Zárate, Buenos Aires',
-    lat: -34.09845,
-    lng: -59.02847,
-    radius: 200,
-    checkpoints: [
-      { id: '01', name: '01 - Portón Norte', qr: 'QR-ZAR-01' },
-      { id: '02', name: '02 - Depósito', qr: 'QR-ZAR-02' },
-      { id: '03', name: '03 - Subsuelo', qr: 'QR-ZAR-03' },
-      { id: '04', name: '04 - Perímetro Este', qr: 'QR-ZAR-04' },
-      { id: '05', name: '05 - Estacionamiento', qr: 'QR-ZAR-05' }
-    ]
+  objectivesCatalog: {
+    'OBJ-001': {
+      id: 'OBJ-001',
+      name: 'Planta Zárate',
+      address: 'Ruta Nacional 9, Km 84, Zárate, Buenos Aires',
+      lat: -34.09845,
+      lng: -59.02847,
+      radius: 200,
+      checkpoints: [
+        { id: '01', name: '01 - Portón Norte', qr: 'QR-ZAR-01' },
+        { id: '02', name: '02 - Depósito', qr: 'QR-ZAR-02' },
+        { id: '03', name: '03 - Subsuelo', qr: 'QR-ZAR-03' },
+        { id: '04', name: '04 - Perímetro Este', qr: 'QR-ZAR-04' },
+        { id: '05', name: '05 - Estacionamiento', qr: 'QR-ZAR-05' }
+      ]
+    },
+    'OBJ-002': {
+      id: 'OBJ-002',
+      name: 'Oficina central',
+      address: 'Av. Leandro N. Alem 855, Retiro, CABA',
+      lat: -34.5962,
+      lng: -58.3712,
+      radius: 120,
+      checkpoints: [
+        { id: '01', name: '01 - Hall Principal', qr: 'QR-OFC-01' },
+        { id: '02', name: '02 - Subsuelo Cocheras', qr: 'QR-OFC-02' },
+        { id: '03', name: '03 - Terraza Técnica', qr: 'QR-OFC-03' }
+      ]
+    },
+    'OBJ-003': {
+      id: 'OBJ-003',
+      name: 'Planta Campana',
+      address: 'Ruta 6 Km 4.5, Campana, Buenos Aires',
+      lat: -34.1685,
+      lng: -58.9592,
+      radius: 180,
+      checkpoints: [
+        { id: '01', name: '01 - Báscula de Camiones', qr: 'QR-CAM-01' },
+        { id: '02', name: '02 - Nave de Procesos', qr: 'QR-CAM-02' },
+        { id: '03', name: '03 - Cerco Perimetral Sur', qr: 'QR-CAM-03' }
+      ]
+    }
   },
+  selectedObjectiveId: 'OBJ-001',
   reportsHistory: [
     { date: '23 Oct 2026', guardName: 'Juan Pérez', legajo: '4512', objective: 'Planta Zárate', checkIn: '22:01 hs', checkOut: '--', status: 'Aprobado', statusClass: 'green', notes: 'Marcación validada con éxito' },
     { date: '22 Oct 2026', guardName: 'Juan Pérez', legajo: '4512', objective: 'Planta Zárate', checkIn: '22:05 hs', checkOut: '06:00 hs', status: 'Aprobado', statusClass: 'green', notes: 'Fichada regular' },
@@ -209,28 +268,26 @@ const INITIAL_STORE = {
 
 let store = loadStore();
 let roundsMap = null;
+let roundsMarkers = [];
 let geofenceMap = null;
 let geofenceCircle = null;
+let geofenceCenterMarker = null;
+let isSatelliteLayer = true;
+let tileLayerInstance = null;
 let selectedRoundIndex = 0;
+let roundsStatusFilter = 'TODOS';
+let selectedGuardLegajo = null;
+let uploadedGuardPhotoDataUri = '';
 let supabaseRealtimeClient = null;
 let realtimeChannel = null;
-
-function showLiveToast(message, bgColor = '#0f172a') {
-  const container = document.getElementById('live-toast-container');
-  if (!container) return;
-  const el = document.createElement('div');
-  el.style.cssText = `background:${bgColor}; color:#fff; padding:12px 18px; border-radius:10px; font-size:0.85rem; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.22); border-left:4px solid #38bdf8; max-width:360px;`;
-  el.textContent = message;
-  container.appendChild(el);
-  setTimeout(() => {
-    el.remove();
-  }, 5000);
-}
 
 function loadStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.objectivesCatalog) return parsed;
+    }
   } catch (_) {}
   localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STORE));
   return JSON.parse(JSON.stringify(INITIAL_STORE));
@@ -240,9 +297,6 @@ function saveStore() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   updateBadges();
 }
-
-const DEFAULT_SUPABASE_URL = 'https://cizfsnatlsxlonjshcts.supabase.co';
-const DEFAULT_SUPABASE_KEY = 'sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-';
 
 function getSupabaseConfig() {
   try {
@@ -254,14 +308,63 @@ function getSupabaseConfig() {
   return { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_KEY };
 }
 
+function showLiveToast(message, bgColor = '#0f172a') {
+  const container = document.getElementById('live-toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  el.style.cssText = `background:${bgColor}; color:#fff; padding:12px 18px; border-radius:10px; font-size:0.84rem; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.25); border-left:4px solid #38bdf8; max-width:370px; cursor:pointer; transition:opacity 0.2s ease;`;
+  el.textContent = message;
+  el.addEventListener('click', () => el.remove());
+  container.appendChild(el);
+
+  store.notifications = store.notifications || [];
+  store.notifications.unshift({
+    time: new Date().toTimeString().slice(0, 5) + ' hs',
+    text: message,
+    type: 'info'
+  });
+  if (store.notifications.length > 15) store.notifications.pop();
+  renderNotifDrawer();
+
+  setTimeout(() => {
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 220);
+  }, 4800);
+}
+
+// ============================================================================
+// MODAL INTERACTIVO GLOBAL
+// ============================================================================
+function openModal(title, htmlContent) {
+  const backdrop = document.getElementById('app-modal-backdrop');
+  const titleEl = document.getElementById('app-modal-title');
+  const bodyEl = document.getElementById('app-modal-body');
+  if (!backdrop || !titleEl || !bodyEl) return;
+  titleEl.textContent = title;
+  bodyEl.innerHTML = htmlContent;
+  backdrop.classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('app-modal-backdrop')?.classList.remove('open');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initNtpClock();
+  initTopbarMenus();
   initReviewTrayActions();
+  initRoundsActions();
   initPersonalActions();
   initObjectivesActions();
   initReportsActions();
   initSupabaseConfigActions();
+  initKeyboardShortcuts();
+
+  document.getElementById('app-modal-close')?.addEventListener('click', closeModal);
+  document.getElementById('app-modal-backdrop')?.addEventListener('click', e => {
+    if (e.target.id === 'app-modal-backdrop') closeModal();
+  });
 
   renderAll();
 
@@ -271,7 +374,6 @@ document.addEventListener('DOMContentLoaded', () => {
     pullFromSupabase(initialCfg.url, initialCfg.key, false);
   }
 
-  // Sincronización continua cada 3 segundos como respaldo al canal WebSocket Realtime
   setInterval(() => {
     const cfg = getSupabaseConfig();
     if (cfg.url) {
@@ -282,6 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function renderAll() {
   updateBadges();
+  renderNotifDrawer();
   renderHomeSyncList();
   renderScreen6ReviewTray();
   renderScreen7Rounds();
@@ -292,14 +395,21 @@ function renderAll() {
 
 function updateBadges() {
   const count = store.pendingCheckins.length;
-  const badge = document.getElementById('pending-tray-badge');
-  const homePending = document.getElementById('home-kpi-pending');
-  if (badge) badge.textContent = count;
-  if (homePending) homePending.textContent = count;
+  ['pending-tray-badge', 'sidebar-review-badge', 'home-kpi-pending'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.textContent = count;
+      if (id === 'sidebar-review-badge') {
+        el.style.display = count > 0 ? 'inline-block' : 'none';
+      }
+    }
+  });
+  const guardsCountEl = document.getElementById('home-kpi-guards');
+  if (guardsCountEl) guardsCountEl.textContent = store.guards.length;
 }
 
 // ============================================================================
-// NAVEGACIÓN ENTRE VISTAS
+// NAVEGACIÓN, MENÚS SUPERIORES Y ATAJOS DE TECLADO
 // ============================================================================
 function initNavigation() {
   const links = document.querySelectorAll('.nav-link');
@@ -316,10 +426,10 @@ function initNavigation() {
       });
 
       if (targetId === 'view-rounds') {
-        setTimeout(initOrRefreshRoundsMap, 100);
+        setTimeout(initOrRefreshRoundsMap, 120);
       }
       if (targetId === 'view-objectives') {
-        setTimeout(initOrRefreshGeofenceMap, 100);
+        setTimeout(initOrRefreshGeofenceMap, 120);
       }
     });
   });
@@ -328,15 +438,119 @@ function initNavigation() {
     document.querySelector('[data-target="view-config"]')?.click();
   });
 
-  document.getElementById('btn-sim-apk-checkin')?.addEventListener('click', () => {
-    const newItem = {
+  document.getElementById('sidebar-supervisor-card')?.addEventListener('click', () => {
+    document.querySelector('[data-target="view-objectives"]')?.click();
+  });
+}
+
+function initTopbarMenus() {
+  const simBtn = document.getElementById('btn-toggle-sim-menu');
+  const simMenu = document.getElementById('sim-menu-popover');
+  const bellBtn = document.getElementById('btn-notif-bell');
+  const notifDrawer = document.getElementById('notif-drawer');
+
+  simBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    notifDrawer?.classList.remove('open');
+    simMenu?.classList.toggle('open');
+  });
+
+  bellBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    simMenu?.classList.remove('open');
+    notifDrawer?.classList.toggle('open');
+  });
+
+  document.addEventListener('click', () => {
+    simMenu?.classList.remove('open');
+    notifDrawer?.classList.remove('open');
+  });
+
+  notifDrawer?.addEventListener('click', e => e.stopPropagation());
+
+  document.querySelectorAll('[data-sim-type]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const scenario = btn.getAttribute('data-sim-type');
+      simMenu?.classList.remove('open');
+      triggerSimulatedScenario(scenario);
+    });
+  });
+
+  document.getElementById('btn-topbar-logout')?.addEventListener('click', () => {
+    showLiveToast('🔒 Sesión de Supervisor protegida y auditada en Planta Zárate.', '#1e3a5f');
+  });
+}
+
+function triggerSimulatedScenario(scenario) {
+  const nowStr = new Date().toTimeString().slice(0, 5) + ' hs';
+
+  if (scenario === 'qr') {
+    document.querySelector('[data-target="view-rounds"]')?.click();
+    setTimeout(() => advanceNextPatrolCheckpoint(), 250);
+    return;
+  }
+
+  let newItem;
+  if (scenario === 'epp') {
+    newItem = {
+      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
+      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
+      legajo: '3910',
+      guardName: 'Lucas Gómez',
+      objectiveName: 'Planta Zárate',
+      shift: '14:00 a 22:00',
+      time: nowStr,
+      gpsOk: true,
+      gpsLabel: 'GPS: En rango (OK) ✓',
+      faceMatch: 93,
+      torsoOk: true,
+      badgeOcrOk: true,
+      bootsOk: false,
+      notes: 'Alerta precalificación IA: Calzado deportivo detectado en lugar de borceguíes reglamentarios.'
+    };
+  } else if (scenario === 'gps') {
+    newItem = {
+      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
+      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
+      legajo: '4892',
+      guardName: 'María Delgado',
+      objectiveName: 'Planta Campana',
+      shift: '06:00 a 14:00',
+      time: nowStr,
+      gpsOk: false,
+      gpsLabel: 'GPS: Fuera de Radio (215m) ⚠',
+      faceMatch: 96,
+      torsoOk: true,
+      badgeOcrOk: true,
+      bootsOk: true,
+      notes: 'Fichaje realizado a 215m del radio asignado por corte en calle de ingreso.'
+    };
+  } else if (scenario === 'offline') {
+    newItem = {
+      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
+      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
+      legajo: '4901',
+      guardName: 'Carlos Ruiz',
+      objectiveName: 'Planta Zárate',
+      shift: '22:00 a 06:00',
+      time: nowStr + ' (Offline Sync)',
+      gpsOk: true,
+      gpsLabel: 'GPS: Bajo Techo / Subsuelo ✓',
+      faceMatch: 92,
+      torsoOk: true,
+      badgeOcrOk: true,
+      bootsOk: true,
+      notes: 'Almacenado en SQLite encriptado en subsuelo y subido al detectar señal 4G (Monotonic Clock).'
+    };
+  } else {
+    newItem = {
       id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
       guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
       legajo: '4512',
-      guardName: 'Juan Pérez (Desde APK)',
+      guardName: 'Juan Pérez',
       objectiveName: 'Planta Zárate',
       shift: '22:00 a 06:00',
-      time: new Date().toTimeString().slice(0, 5) + ' hs',
+      time: nowStr,
       gpsOk: true,
       gpsLabel: 'GPS: En rango (OK) ✓',
       faceMatch: 95,
@@ -345,40 +559,54 @@ function initNavigation() {
       bootsOk: true,
       notes: 'Fichaje de entrada con 4 fotos capturadas en vivo desde el APK Android.'
     };
-    store.pendingCheckins.unshift(newItem);
-    store.pendingQueueIndex = 0;
-    saveStore();
-    renderAll();
-    document.querySelector('[data-target="view-review"]')?.click();
+  }
 
-    // También lo inserta en la tabla checkins de Supabase PostgreSQL
-    const { url, key } = getSupabaseConfig();
-    if (url && key) {
-      fetch(`${url}/rest/v1/checkins?on_conflict=guid`, {
-        method: 'POST',
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal'
-        },
-        body: JSON.stringify({
-          id: newItem.id,
-          guid: newItem.guid,
-          legajo: newItem.legajo,
-          guard_name: newItem.guardName,
-          objective_id: 'OBJ-001',
-          objective_name: newItem.objectiveName,
-          shift: newItem.shift,
-          type: 'ENTRADA',
-          timestamp_ntp: new Date().toISOString().slice(0, 19).replace('T', ' '),
-          within_geofence: true,
-          notes: newItem.notes,
-          review_status: 'PENDIENTE'
-        })
-      }).catch(() => {});
-    }
-  });
+  store.pendingCheckins.unshift(newItem);
+  store.pendingQueueIndex = 0;
+  saveStore();
+  renderAll();
+  document.querySelector('[data-target="view-review"]')?.click();
+  showLiveToast(`📲 Nuevo fichaje recibido de ${newItem.guardName} (${newItem.objectiveName})`, newItem.bootsOk && newItem.gpsOk ? '#15803d' : '#d97706');
+
+  const { url, key } = getSupabaseConfig();
+  if (url && key) {
+    fetch(`${url}/rest/v1/checkins?on_conflict=guid`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({
+        id: newItem.id,
+        guid: newItem.guid,
+        legajo: newItem.legajo,
+        guard_name: newItem.guardName,
+        objective_id: 'OBJ-001',
+        objective_name: newItem.objectiveName,
+        shift: newItem.shift,
+        type: 'ENTRADA',
+        timestamp_ntp: new Date().toISOString().slice(0, 19).replace('T', ' '),
+        within_geofence: newItem.gpsOk,
+        boots_compliance: newItem.bootsOk,
+        notes: newItem.notes,
+        review_status: 'PENDIENTE'
+      })
+    }).catch(() => {});
+  }
+}
+
+function renderNotifDrawer() {
+  const list = document.getElementById('notif-drawer-list');
+  if (!list) return;
+  const items = store.notifications || [];
+  list.innerHTML = items.map(n => `
+    <div style="padding:7px 9px; background:#f8fafc; border-radius:6px; border-left:3px solid ${n.type === 'warn' ? '#eab308' : '#22a06b'};">
+      <div style="font-weight:600; color:#0f172a;">${n.text}</div>
+      <span style="color:#64748b; font-size:0.7rem;">${n.time}</span>
+    </div>
+  `).join('');
 }
 
 function initNtpClock() {
@@ -396,9 +624,9 @@ function initNtpClock() {
 function renderHomeSyncList() {
   const container = document.getElementById('home-recent-sync-list');
   if (!container) return;
-  const recent = store.reportsHistory.slice(0, 4);
+  const recent = store.reportsHistory.slice(0, 5);
   container.innerHTML = recent.map(r => `
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:#f8fafc; border-radius:6px; border:1px solid #e2e8f0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
       <div>
         <strong>${r.guardName} (Legajo ${r.legajo})</strong> — ${r.objective}
         <div style="font-size:0.75rem; color:#64748b;">${r.date} · Entrada: ${r.checkIn} · ${r.notes}</div>
@@ -408,22 +636,49 @@ function renderHomeSyncList() {
   `).join('');
 }
 
+function initKeyboardShortcuts() {
+  document.addEventListener('keydown', e => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    if (e.key === 'Escape') {
+      closeModal();
+      return;
+    }
+    const reviewActive = document.getElementById('view-review')?.classList.contains('active');
+    if (!reviewActive) return;
+
+    if (e.key === 'ArrowLeft') document.getElementById('btn-prev-checkin')?.click();
+    if (e.key === 'ArrowRight') document.getElementById('btn-next-checkin')?.click();
+    if (e.key.toLowerCase() === 'a') document.getElementById('btn-approve-checkin')?.click();
+    if (e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      document.getElementById('input-reject-reason')?.focus();
+    }
+    if (e.key.toLowerCase() === 'f') document.getElementById('btn-retake-photo')?.click();
+  });
+}
+
 // ============================================================================
 // SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA (RF-11)
 // ============================================================================
 function renderScreen6ReviewTray() {
+  const chipsContainer = document.getElementById('review-queue-chips');
   const strip = document.getElementById('review-meta-strip');
   const grid = document.getElementById('quintuple-cards-container');
   const counter = document.getElementById('review-queue-counter');
   if (!strip || !grid) return;
 
   if (store.pendingCheckins.length === 0) {
+    if (chipsContainer) chipsContainer.innerHTML = '';
     strip.innerHTML = `<strong>🎉 No hay marcaciones pendientes en la bandeja quíntuple.</strong>`;
     if (counter) counter.textContent = `0 / 0`;
     grid.innerHTML = `
-      <div class="white-panel" style="grid-column: span 5; text-align:center; padding:40px;">
+      <div class="white-panel" style="grid-column: span 5; text-align:center; padding:42px;">
         <h3>Bandeja Quíntuple al Día</h3>
-        <p style="color:#64748b; margin-top:6px;">Todos los fichajes han sido auditados. Puedes simular una nueva entrada desde el botón superior "📱 Simular Fichaje desde APK".</p>
+        <p style="color:#64748b; margin-top:6px;">Todos los fichajes fueron auditados. Usa el botón superior "📱 Simular Evento del Celular" o ficha desde el APK Android.</p>
       </div>
     `;
     return;
@@ -432,6 +687,24 @@ function renderScreen6ReviewTray() {
   if (store.pendingQueueIndex >= store.pendingCheckins.length) {
     store.pendingQueueIndex = 0;
   }
+
+  // Renderizar chips rápidos de cola
+  if (chipsContainer) {
+    chipsContainer.innerHTML = store.pendingCheckins.map((q, idx) => `
+      <div class="queue-chip ${idx === store.pendingQueueIndex ? 'active' : ''}" data-queue-idx="${idx}">
+        <span class="chip-dot ${q.gpsOk && q.bootsOk ? '' : 'warn'}"></span>
+        <span>#${q.legajo} ${q.guardName} (${q.time})</span>
+      </div>
+    `).join('');
+
+    chipsContainer.querySelectorAll('[data-queue-idx]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        store.pendingQueueIndex = parseInt(chip.getAttribute('data-queue-idx'), 10);
+        renderScreen6ReviewTray();
+      });
+    });
+  }
+
   const item = store.pendingCheckins[store.pendingQueueIndex];
   if (counter) {
     counter.textContent = `${store.pendingQueueIndex + 1} / ${store.pendingCheckins.length}`;
@@ -449,14 +722,18 @@ function renderScreen6ReviewTray() {
     <span class="${item.gpsOk ? 'gps-ok-text' : 'gps-warn-text'}">📍 ${item.gpsLabel}</span>
   `;
 
+  // Buscar si el vigilador tiene foto personalizada subida en Personal
+  const guardProfile = store.guards.find(g => g.legajo === item.legajo);
+  const refImg = (guardProfile && guardProfile.customPhoto) || item.photoRef || createEvidenceSvgDataUri('ref', item.guardName, item.legajo);
+
   const cards = [
     {
       num: '1',
       title: 'Foto Legajo',
       sub: '(Referencia Oficial)',
       pill: '✓ Válido',
-      pillWarn: false,
-      img: item.photoRef || createEvidenceSvgDataUri('ref', item.guardName, item.legajo),
+      pillClass: '',
+      img: refImg,
       desc: 'Imagen del legajo registrado en el sistema.',
       highlight: ''
     },
@@ -465,7 +742,7 @@ function renderScreen6ReviewTray() {
       title: 'Foto 1: Rostro',
       sub: `(Match Facial: ${item.faceMatch}%)`,
       pill: '✓ Coincide',
-      pillWarn: false,
+      pillClass: '',
       img: item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo),
       desc: 'Detección facial completada.',
       highlight: `Match: ${item.faceMatch}%`
@@ -475,7 +752,7 @@ function renderScreen6ReviewTray() {
       title: 'Foto 2: Torso',
       sub: '(Uniforme y Chaleco)',
       pill: '✓ Válido',
-      pillWarn: false,
+      pillClass: '',
       img: item.photoTorso || createEvidenceSvgDataUri('torso', item.guardName, item.legajo),
       desc: 'Uniforme completo y chaleco reflectivo.',
       highlight: ''
@@ -485,7 +762,7 @@ function renderScreen6ReviewTray() {
       title: 'Foto 3: Credencial',
       sub: '(OCR: Validado)',
       pill: '✓ Válido',
-      pillWarn: false,
+      pillClass: '',
       img: item.photoBadge || createEvidenceSvgDataUri('badge', item.guardName, item.legajo),
       desc: 'Credencial leída y verificada mediante OCR.',
       highlight: ''
@@ -495,7 +772,7 @@ function renderScreen6ReviewTray() {
       title: 'Foto 4: Calzado',
       sub: '(Borceguíes de Seguridad)',
       pill: item.bootsOk ? '✓ Válido' : '⚠ Revisar',
-      pillWarn: !item.bootsOk,
+      pillClass: item.bootsOk ? '' : 'warn',
       img: item.photoBoots || createEvidenceSvgDataUri('boots', item.guardName, item.legajo, !item.bootsOk),
       desc: item.bootsOk ? 'Calzado de seguridad verificado.' : 'Alerta precalificación: verificar calzado reglamentario.',
       highlight: ''
@@ -503,17 +780,18 @@ function renderScreen6ReviewTray() {
   ];
 
   grid.innerHTML = cards.map(c => `
-    <div class="evidence-card">
+    <div class="evidence-card" id="evidence-card-${c.num}">
       <div class="evidence-card-top">
         <span class="step-num-circle">${c.num}</span>
         <div class="evidence-title-col">
           <strong>${c.title}</strong>
           <span>${c.sub}</span>
         </div>
-        <span class="valid-pill ${c.pillWarn ? 'warn' : ''}">${c.pill}</span>
+        <span class="valid-pill ${c.pillClass}" id="evidence-pill-${c.num}">${c.pill}</span>
       </div>
-      <div class="evidence-img-box">
+      <div class="evidence-img-box" data-zoom-title="${c.title} - ${item.guardName} (Legajo ${item.legajo})" data-zoom-img="${c.img}">
         <img src="${c.img}" alt="${c.title}" />
+        <div class="zoom-overlay-hint">🔍 Clic para Lupa / Zoom</div>
       </div>
       <div class="evidence-caption">
         ${c.desc}
@@ -522,7 +800,78 @@ function renderScreen6ReviewTray() {
     </div>
   `).join('');
 
-  document.getElementById('chk-calzado').checked = item.bootsOk;
+  // Eventos de Lupa / Zoom al hacer clic en cualquier foto
+  grid.querySelectorAll('[data-zoom-img]').forEach(box => {
+    box.addEventListener('click', () => {
+      const title = box.getAttribute('data-zoom-title');
+      const src = box.getAttribute('data-zoom-img');
+      openPhotoInspectorModal(title, src, item);
+    });
+  });
+
+  document.getElementById('chk-identidad').checked = true;
+  document.getElementById('chk-uniforme').checked = item.torsoOk !== false;
+  document.getElementById('chk-credencial').checked = item.badgeOcrOk !== false;
+  document.getElementById('chk-calzado').checked = item.bootsOk !== false;
+  syncChecklistVisualState();
+}
+
+function openPhotoInspectorModal(title, imgSrc, item) {
+  openModal(
+    `🔍 Inspector de Evidencia: ${title}`,
+    `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="font-size:0.84rem; color:#334155;">
+          <strong>Vigilador:</strong> ${item.guardName} (Legajo ${item.legajo}) · <strong>Objetivo:</strong> ${item.objectiveName} · <strong>Hora NTP:</strong> ${item.time}
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-outline" onclick="document.getElementById('zoom-target-img').style.transform='scale(1)'">1x</button>
+          <button class="btn-outline" onclick="document.getElementById('zoom-target-img').style.transform='scale(1.6)'">1.6x</button>
+          <button class="btn-outline" onclick="document.getElementById('zoom-target-img').style.transform='scale(2.2)'">2.2x</button>
+        </div>
+      </div>
+      <div style="width:100%; height:390px; background:#0f172a; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+        <img id="zoom-target-img" src="${imgSrc}" style="max-height:100%; max-width:100%; transition:transform 0.25s ease; cursor:grab;" />
+      </div>
+      <div style="padding:10px 14px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:0.82rem;">
+        <strong>Observaciones del vigilador en el móvil (RF-06):</strong> ${item.notes || 'Sin observaciones.'}
+      </div>
+    `
+  );
+}
+
+function syncChecklistVisualState() {
+  const checkboxes = ['chk-identidad', 'chk-uniforme', 'chk-credencial', 'chk-calzado'];
+  let checkedCount = 0;
+
+  checkboxes.forEach(id => {
+    const cb = document.getElementById(id);
+    if (!cb) return;
+    const stepNum = cb.getAttribute('data-card-step');
+    const card = document.getElementById(`evidence-card-${stepNum}`);
+    const pill = document.getElementById(`evidence-pill-${stepNum}`);
+
+    if (cb.checked) {
+      checkedCount++;
+      card?.classList.remove('unchecked-alert');
+      if (pill) {
+        pill.textContent = stepNum === '2' ? '✓ Coincide' : '✓ Válido';
+        pill.className = 'valid-pill';
+      }
+    } else {
+      card?.classList.add('unchecked-alert');
+      if (pill) {
+        pill.textContent = '✕ Observado';
+        pill.className = 'valid-pill danger';
+      }
+    }
+  });
+
+  const summary = document.getElementById('checklist-summary-tag');
+  if (summary) {
+    summary.textContent = `${checkedCount}/4 Verificados`;
+    summary.style.color = checkedCount === 4 ? '#22a06b' : '#d9383a';
+  }
 }
 
 function initReviewTrayActions() {
@@ -538,6 +887,57 @@ function initReviewTrayActions() {
       store.pendingQueueIndex++;
       renderScreen6ReviewTray();
     }
+  });
+
+  ['chk-identidad', 'chk-uniforme', 'chk-credencial', 'chk-calzado'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', syncChecklistVisualState);
+  });
+
+  // Chips de motivos rápidos de rechazo
+  document.querySelectorAll('[data-reason]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const reasonInput = document.getElementById('input-reject-reason');
+      if (reasonInput) {
+        reasonInput.value = btn.getAttribute('data-reason');
+        reasonInput.dispatchEvent(new Event('input'));
+        reasonInput.focus();
+      }
+    });
+  });
+
+  // Contador 0/200 en vivo (Screen 6.pdf)
+  const reasonInput = document.getElementById('input-reject-reason');
+  const charCounter = document.getElementById('reject-char-counter');
+  reasonInput?.addEventListener('input', () => {
+    if (charCounter) {
+      charCounter.textContent = `${reasonInput.value.length}/200`;
+    }
+  });
+
+  // Comparador Biométrico Lado a Lado
+  document.getElementById('btn-compare-faces')?.addEventListener('click', () => {
+    if (store.pendingCheckins.length === 0) return;
+    const item = store.pendingCheckins[store.pendingQueueIndex];
+    const refImg = item.photoRef || createEvidenceSvgDataUri('ref', item.guardName, item.legajo);
+    const faceImg = item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo);
+    openModal(
+      `👥 Comparación Biométrica: ${item.guardName} (Match: ${item.faceMatch}%)`,
+      `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <div style="text-align:center; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
+            <strong style="display:block; margin-bottom:8px;">Foto Patrón Legajo (#${item.legajo})</strong>
+            <img src="${refImg}" style="width:100%; height:260px; object-fit:cover; border-radius:8px;" />
+          </div>
+          <div style="text-align:center; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
+            <strong style="display:block; margin-bottom:8px;">Foto 1: Captura en Vivo (${item.time})</strong>
+            <img src="${faceImg}" style="width:100%; height:260px; object-fit:cover; border-radius:8px;" />
+          </div>
+        </div>
+        <div style="text-align:center; padding:10px; background:#dcfce7; color:#15803d; border-radius:8px; font-weight:700;">
+          ✓ Coincidencia Biométrica Verificada: ${item.faceMatch}% (Umbral mínimo requerido: 85%)
+        </div>
+      `
+    );
   });
 
   // APROBAR (Screen 6.pdf)
@@ -558,15 +958,15 @@ function initReviewTrayActions() {
     updateDecisionInSupabase(item.guid, 'APROBADO', 'Marcación validada con éxito');
     saveStore();
     renderAll();
+    showLiveToast(`✅ Asistencia de ${item.guardName} (Legajo ${item.legajo}) APROBADA y sincronizada.`, '#15803d');
   });
 
   // RECHAZAR CON MOTIVO OBLIGATORIO (Screen 6.pdf)
   document.getElementById('btn-reject-checkin')?.addEventListener('click', () => {
     if (store.pendingCheckins.length === 0) return;
-    const reasonInput = document.getElementById('input-reject-reason');
     const reason = reasonInput ? reasonInput.value.trim() : '';
     if (!reason) {
-      alert('Por favor ingresa el motivo obligatorio de rechazo (ej. "Sin uniforme reglamentario" o "Foto de credencial ilegible").');
+      showLiveToast('⚠️ Ingresa o selecciona un motivo obligatorio de rechazo antes de rechazar.', '#d9383a');
       reasonInput?.focus();
       return;
     }
@@ -582,24 +982,113 @@ function initReviewTrayActions() {
       statusClass: 'red',
       notes: reason
     });
-    if (reasonInput) reasonInput.value = '';
+    if (reasonInput) {
+      reasonInput.value = '';
+      if (charCounter) charCounter.textContent = '0/200';
+    }
     updateDecisionInSupabase(item.guid, 'RECHAZADO', reason);
     saveStore();
     renderAll();
+    showLiveToast(`✕ Fichaje de ${item.guardName} RECHAZADO (${reason}).`, '#b91c1c');
   });
 
-  // PEDIR FOTO NUEVA (RF-11 - Screen 6.pdf)
+  // PEDIR FOTO NUEVA INTERACTIVO (RF-11 - Screen 6.pdf)
   document.getElementById('btn-retake-photo')?.addEventListener('click', () => {
     if (store.pendingCheckins.length === 0) return;
     const item = store.pendingCheckins[store.pendingQueueIndex];
-    updateDecisionInSupabase(item.guid, 'RETOMAR_FOTO', 'Supervisor solicitó re-toma de fotografía');
-    alert(`📲 Notificación Push enviada al dispositivo Android de ${item.guardName} (Legajo ${item.legajo}) solicitando nueva toma fotográfica.`);
+    openModal(
+      `📷 Solicitar Re-toma de Fotografía a ${item.guardName}`,
+      `
+        <p style="font-size:0.88rem; color:#334155;">Seleccioná qué evidencia fotográfica debe volver a capturar el vigilador desde la cámara en vivo de su celular:</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <button class="btn-outline retake-select-btn" data-photo="Foto 1: Rostro">👤 Foto 1: Rostro (Frontal)</button>
+          <button class="btn-outline retake-select-btn" data-photo="Foto 2: Torso y Uniforme">🦺 Foto 2: Torso y Chaleco</button>
+          <button class="btn-outline retake-select-btn" data-photo="Foto 3: Credencial OCR">🪪 Foto 3: Credencial</button>
+          <button class="btn-outline retake-select-btn" data-photo="Foto 4: Calzado de Seguridad">🥾 Foto 4: Calzado</button>
+        </div>
+      `
+    );
+
+    document.querySelectorAll('.retake-select-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const photoType = b.getAttribute('data-photo');
+        updateDecisionInSupabase(item.guid, 'RETOMAR_FOTO', `Re-tomar ${photoType}`);
+        closeModal();
+        showLiveToast(`📲 Alerta enviada al celular de ${item.guardName}: repetir "${photoType}".`, '#1d4ed8');
+      });
+    });
   });
 }
 
 // ============================================================================
 // SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL (RF-14)
 // ============================================================================
+function initRoundsActions() {
+  document.getElementById('rounds-search-input')?.addEventListener('input', renderScreen7Rounds);
+
+  document.querySelectorAll('[data-round-filter]').forEach(card => {
+    card.addEventListener('click', () => {
+      const f = card.getAttribute('data-round-filter');
+      roundsStatusFilter = roundsStatusFilter === f ? 'TODOS' : f;
+      document.querySelectorAll('[data-round-filter]').forEach(c => c.classList.remove('active-filter'));
+      if (roundsStatusFilter !== 'TODOS') card.classList.add('active-filter');
+      renderScreen7Rounds();
+    });
+  });
+
+  document.getElementById('btn-reset-rounds-filter')?.addEventListener('click', () => {
+    roundsStatusFilter = 'TODOS';
+    document.querySelectorAll('[data-round-filter]').forEach(c => c.classList.remove('active-filter'));
+    renderScreen7Rounds();
+  });
+
+  document.getElementById('btn-advance-round-live')?.addEventListener('click', () => {
+    advanceNextPatrolCheckpoint();
+  });
+}
+
+function advanceNextPatrolCheckpoint() {
+  const activeRound = store.activeRounds[selectedRoundIndex] || store.activeRounds[0];
+  if (!activeRound) return;
+  const nextPending = activeRound.checkpoints.find(c => !c.done);
+  const nowShort = new Date().toTimeString().slice(0, 5) + ' hs';
+
+  if (nextPending) {
+    nextPending.done = true;
+    nextPending.time = nowShort;
+    nextPending.gps = 'GPS: OK';
+    const doneCount = activeRound.checkpoints.filter(c => c.done).length;
+    activeRound.progress = `${doneCount} / ${activeRound.checkpoints.length} puntos`;
+    if (doneCount === activeRound.checkpoints.length) {
+      activeRound.statusLabel = 'Completada';
+      activeRound.statusClass = 'green';
+    } else {
+      activeRound.statusLabel = 'En Progreso';
+      activeRound.statusClass = 'blue';
+    }
+    saveStore();
+    renderScreen7Rounds();
+    refreshRoundsMapMarkers(activeRound);
+    showLiveToast(`📍 ${activeRound.guardName} escaneó "${nextPending.name}" (${nowShort})`, '#15803d');
+  } else {
+    // Reiniciar el último punto para volver a demostrar
+    activeRound.checkpoints.forEach((c, idx) => {
+      if (idx >= 3) {
+        c.done = false;
+        c.time = 'Pendiente';
+        c.gps = '--';
+      }
+    });
+    activeRound.progress = `3 / ${activeRound.checkpoints.length} puntos`;
+    activeRound.statusLabel = 'En Progreso';
+    activeRound.statusClass = 'blue';
+    saveStore();
+    renderScreen7Rounds();
+    refreshRoundsMapMarkers(activeRound);
+    showLiveToast(`🔄 Ronda de ${activeRound.guardName} lista para nuevos escaneos en vivo.`, '#1d4ed8');
+  }
+}
+
 function renderScreen7Rounds() {
   const tbody = document.getElementById('active-rounds-tbody');
   const detailTitle = document.getElementById('round-detail-title');
@@ -607,37 +1096,46 @@ function renderScreen7Rounds() {
   const search = (document.getElementById('rounds-search-input')?.value || '').toLowerCase();
   if (!tbody || !timeline) return;
 
-  const filtered = store.activeRounds.filter(r =>
-    r.guardName.toLowerCase().includes(search) || r.objective.toLowerCase().includes(search)
-  );
+  const filtered = store.activeRounds.filter(r => {
+    const matchText = r.guardName.toLowerCase().includes(search) || r.objective.toLowerCase().includes(search);
+    const matchStatus = roundsStatusFilter === 'TODOS' || r.statusLabel === roundsStatusFilter;
+    return matchText && matchStatus;
+  });
 
-  tbody.innerHTML = filtered.map((r, idx) => `
-    <tr style="cursor:pointer;" data-round-idx="${idx}">
-      <td><strong>${r.guardName}</strong></td>
-      <td>${r.objective}</td>
-      <td>${r.schedule}</td>
-      <td>
-        <strong>${r.progress}</strong>
-        <div style="width:90px; height:5px; background:#e2e8f0; border-radius:3px; margin-top:4px;">
-          <div style="width:${r.progress.startsWith('5') ? '100%' : (r.progress.startsWith('4') ? '80%' : '20%')}; height:100%; background:${r.statusClass === 'red' ? '#d9383a' : (r.statusClass === 'green' ? '#259c58' : '#2b7de9')}; border-radius:3px;"></div>
-        </div>
-      </td>
-      <td><span class="status-pill ${r.statusClass}">${r.statusLabel}</span></td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = filtered.map((r, idx) => {
+    const doneNum = parseInt(r.progress.split('/')[0], 10) || 1;
+    const pct = Math.min(100, Math.round((doneNum / 5) * 100));
+    return `
+      <tr class="${idx === selectedRoundIndex ? 'selected-row' : ''}" data-round-idx="${idx}">
+        <td><strong>${r.guardName}</strong></td>
+        <td>${r.objective}</td>
+        <td>${r.schedule}</td>
+        <td>
+          <strong>${r.progress}</strong>
+          <div style="width:95px; height:6px; background:#e2e8f0; border-radius:3px; margin-top:4px; overflow:hidden;">
+            <div style="width:${pct}%; height:100%; background:${r.statusClass === 'red' ? '#d9383a' : (r.statusClass === 'green' ? '#259c58' : '#2b7de9')}; transition:width 0.3s ease;"></div>
+          </div>
+        </td>
+        <td><span class="status-pill ${r.statusClass}">${r.statusLabel}</span></td>
+      </tr>
+    `;
+  }).join('');
 
   tbody.querySelectorAll('tr').forEach(tr => {
     tr.addEventListener('click', () => {
       selectedRoundIndex = parseInt(tr.getAttribute('data-round-idx') || '0', 10);
       renderScreen7Rounds();
+      const chosen = filtered[selectedRoundIndex] || store.activeRounds[0];
+      refreshRoundsMapMarkers(chosen);
     });
   });
 
   const activeRound = filtered[selectedRoundIndex] || store.activeRounds[0];
+  if (!activeRound) return;
   if (detailTitle) detailTitle.textContent = `Detalle de Ronda - ${activeRound.guardName}`;
 
-  timeline.innerHTML = activeRound.checkpoints.map(cp => `
-    <div class="timeline-item">
+  timeline.innerHTML = activeRound.checkpoints.map((cp, cpIdx) => `
+    <div class="timeline-item" data-cp-idx="${cpIdx}">
       <div class="tl-dot ${cp.done ? '' : 'pending'}">${cp.done ? '✓' : ''}</div>
       <div class="tl-body">
         <strong>${cp.name}</strong>
@@ -646,6 +1144,30 @@ function renderScreen7Rounds() {
       </div>
     </div>
   `).join('');
+
+  timeline.querySelectorAll('[data-cp-idx]').forEach(itemEl => {
+    itemEl.addEventListener('click', () => {
+      const i = parseInt(itemEl.getAttribute('data-cp-idx'), 10);
+      const cp = activeRound.checkpoints[i];
+      if (!cp.done) {
+        cp.done = true;
+        cp.time = new Date().toTimeString().slice(0, 5) + ' hs';
+        cp.gps = 'GPS: OK';
+        const doneCount = activeRound.checkpoints.filter(c => c.done).length;
+        activeRound.progress = `${doneCount} / ${activeRound.checkpoints.length} puntos`;
+        if (doneCount === activeRound.checkpoints.length) {
+          activeRound.statusLabel = 'Completada';
+          activeRound.statusClass = 'green';
+        }
+        saveStore();
+        renderScreen7Rounds();
+      }
+      if (roundsMap && cp.lat && cp.lng) {
+        roundsMap.flyTo([cp.lat, cp.lng], 17, { duration: 0.5 });
+        roundsMarkers[i]?.openPopup();
+      }
+    });
+  });
 }
 
 function initOrRefreshRoundsMap() {
@@ -657,27 +1179,33 @@ function initOrRefreshRoundsMap() {
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap'
     }).addTo(roundsMap);
-
-    const pts = [
-      [-34.0992, -59.0286],
-      [-34.0987, -59.0298],
-      [-34.0978, -59.0294],
-      [-34.0981, -59.0273],
-      [-34.0971, -59.0285]
-    ];
-    L.polyline(pts, { color: '#2b7de9', weight: 3, dashArray: '6, 6' }).addTo(roundsMap);
-    pts.forEach((coords, i) => {
-      L.circleMarker(coords, {
-        radius: 12,
-        fillColor: '#1e293b',
-        color: '#ffffff',
-        weight: 2,
-        fillOpacity: 0.95
-      }).addTo(roundsMap).bindPopup(`Checkpoint QR #${i + 1} - Planta Zárate`);
-    });
+    refreshRoundsMapMarkers(store.activeRounds[selectedRoundIndex] || store.activeRounds[0]);
   } else {
     roundsMap.invalidateSize();
   }
+}
+
+function refreshRoundsMapMarkers(roundObj) {
+  if (!roundsMap || !roundObj) return;
+  roundsMarkers.forEach(m => roundsMap.removeLayer(m));
+  roundsMarkers = [];
+
+  const pts = roundObj.checkpoints.map(c => [c.lat || -34.09845, c.lng || -59.02847]);
+  const poly = L.polyline(pts, { color: '#2b7de9', weight: 3, dashArray: '6, 6' }).addTo(roundsMap);
+  roundsMarkers.push(poly);
+
+  roundObj.checkpoints.forEach((cp, i) => {
+    const marker = L.circleMarker([cp.lat || -34.09845, cp.lng || -59.02847], {
+      radius: 12,
+      fillColor: cp.done ? '#259c58' : '#475569',
+      color: '#ffffff',
+      weight: 2.5,
+      fillOpacity: 0.95
+    })
+      .addTo(roundsMap)
+      .bindPopup(`<strong>${cp.name}</strong><br/>Guardia: ${roundObj.guardName}<br/>Estado: ${cp.time} (${cp.gps})`);
+    roundsMarkers.push(marker);
+  });
 }
 
 // ============================================================================
@@ -699,8 +1227,8 @@ function renderScreen8Personal() {
   });
 
   tbody.innerHTML = filtered.map(g => `
-    <tr>
-      <td><img class="guard-thumb" src="${createEvidenceSvgDataUri('ref', g.fullName, g.legajo)}" alt="${g.fullName}" /></td>
+    <tr class="${g.legajo === selectedGuardLegajo ? 'selected-row' : ''}" data-guard-legajo="${g.legajo}">
+      <td><img class="guard-thumb" src="${g.customPhoto || createEvidenceSvgDataUri('ref', g.fullName, g.legajo)}" alt="${g.fullName}" /></td>
       <td><strong>${g.legajo}</strong></td>
       <td><strong>${g.fullName}</strong></td>
       <td>${g.dni}</td>
@@ -711,6 +1239,36 @@ function renderScreen8Personal() {
       </td>
     </tr>
   `).join('');
+
+  tbody.querySelectorAll('[data-guard-legajo]').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const leg = tr.getAttribute('data-guard-legajo');
+      const g = store.guards.find(x => x.legajo === leg);
+      if (!g) return;
+      selectedGuardLegajo = g.legajo;
+      document.getElementById('personal-form-title').textContent = `Editando Legajo #${g.legajo}`;
+      document.getElementById('form-guard-name').value = g.fullName;
+      document.getElementById('form-guard-legajo').value = g.legajo;
+      document.getElementById('form-guard-dni').value = g.dni;
+      document.getElementById('form-guard-objective').value = g.objective;
+      document.getElementById('form-guard-shift').value = g.shift;
+      document.getElementById('form-guard-status').value = g.status;
+
+      uploadedGuardPhotoDataUri = g.customPhoto || createEvidenceSvgDataUri('ref', g.fullName, g.legajo);
+      showGuardPhotoPreview(uploadedGuardPhotoDataUri);
+      renderScreen8Personal();
+    });
+  });
+}
+
+function showGuardPhotoPreview(src) {
+  const preview = document.getElementById('guard-photo-preview');
+  const icon = document.getElementById('guard-dropzone-icon');
+  if (preview && src) {
+    preview.src = src;
+    preview.style.display = 'block';
+    if (icon) icon.style.display = 'none';
+  }
 }
 
 function initPersonalActions() {
@@ -719,7 +1277,26 @@ function initPersonalActions() {
     document.getElementById(id)?.addEventListener('change', renderScreen8Personal);
   });
 
-  document.getElementById('rounds-search-input')?.addEventListener('input', renderScreen7Rounds);
+  const dropzone = document.getElementById('guard-photo-dropzone');
+  const fileInput = document.getElementById('guard-photo-file-input');
+
+  dropzone?.addEventListener('click', () => fileInput?.click());
+  fileInput?.addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      uploadedGuardPhotoDataUri = ev.target.result;
+      showGuardPhotoPreview(uploadedGuardPhotoDataUri);
+      showLiveToast('📷 Foto de referencia cargada lista para guardar.', '#1d4ed8');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('btn-new-guard')?.addEventListener('click', () => {
+    clearGuardForm();
+    document.getElementById('form-guard-name')?.focus();
+  });
 
   document.getElementById('btn-save-guard')?.addEventListener('click', () => {
     const fullName = document.getElementById('form-guard-name')?.value.trim();
@@ -727,14 +1304,24 @@ function initPersonalActions() {
     const dni = document.getElementById('form-guard-dni')?.value.trim();
     const objective = document.getElementById('form-guard-objective')?.value || 'Planta Zárate';
     const shift = document.getElementById('form-guard-shift')?.value || 'Nocturno (22:00 a 06:00)';
+    const status = document.getElementById('form-guard-status')?.value || 'Activo';
 
     if (!fullName || !legajo || !dni) {
-      alert('Completa Nombre y Apellido, N° de Legajo y DNI.');
+      showLiveToast('⚠️ Completa Nombre y Apellido, N° de Legajo y DNI.', '#d9383a');
       return;
     }
 
     const existingIdx = store.guards.findIndex(g => g.legajo === legajo);
-    const guardObj = { legajo, fullName, dni, objective, shift, status: 'Activo' };
+    const guardObj = {
+      legajo,
+      fullName,
+      dni,
+      objective,
+      shift,
+      status,
+      customPhoto: uploadedGuardPhotoDataUri || (existingIdx >= 0 ? store.guards[existingIdx].customPhoto : '')
+    };
+
     if (existingIdx >= 0) {
       store.guards[existingIdx] = guardObj;
     } else {
@@ -743,26 +1330,58 @@ function initPersonalActions() {
 
     pushGuardToSupabase(guardObj);
     saveStore();
-    renderScreen8Personal();
-    alert(`Vigilador ${fullName} (Legajo ${legajo}) guardado correctamente.`);
+    renderAll();
+    showLiveToast(`✅ Vigilador ${fullName} (Legajo #${legajo}) guardado en vivo.`, '#15803d');
   });
 
-  document.getElementById('btn-cancel-guard')?.addEventListener('click', () => {
-    ['form-guard-name', 'form-guard-legajo', 'form-guard-dni'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    });
+  document.getElementById('btn-cancel-guard')?.addEventListener('click', clearGuardForm);
+}
+
+function clearGuardForm() {
+  selectedGuardLegajo = null;
+  uploadedGuardPhotoDataUri = '';
+  document.getElementById('personal-form-title').textContent = 'Alta / Edición de Vigilador';
+  ['form-guard-name', 'form-guard-legajo', 'form-guard-dni'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
   });
+  const preview = document.getElementById('guard-photo-preview');
+  const icon = document.getElementById('guard-dropzone-icon');
+  if (preview) preview.style.display = 'none';
+  if (icon) icon.style.display = 'block';
+  renderScreen8Personal();
 }
 
 // ============================================================================
 // SCREEN 9: GESTIÓN DE OBJETIVOS, GEOCERCAS Y PUNTOS QR
 // ============================================================================
+function getActiveObjective() {
+  const id = store.selectedObjectiveId || 'OBJ-001';
+  return store.objectivesCatalog[id] || store.objectivesCatalog['OBJ-001'];
+}
+
 function renderScreen9Objectives() {
+  const obj = getActiveObjective();
+  const nameIn = document.getElementById('obj-input-name');
+  const addrIn = document.getElementById('obj-input-address');
+  const coordsIn = document.getElementById('obj-input-coords');
+  const radIn = document.getElementById('obj-input-radius');
+  const radSlider = document.getElementById('obj-radius-slider');
+  const radLabel = document.getElementById('obj-radius-live-label');
+  const supObj = document.getElementById('sidebar-sup-objective');
+
+  if (nameIn) nameIn.value = obj.name;
+  if (addrIn) addrIn.value = obj.address;
+  if (coordsIn) coordsIn.value = `Latitud: ${obj.lat.toFixed(5)} / Longitud: ${obj.lng.toFixed(5)}`;
+  if (radIn) radIn.value = obj.radius;
+  if (radSlider) radSlider.value = obj.radius;
+  if (radLabel) radLabel.textContent = `${obj.radius} metros`;
+  if (supObj) supObj.textContent = obj.name;
+
   const tbody = document.getElementById('checkpoints-table-tbody');
   if (!tbody) return;
 
-  const cps = store.objectiveConfig.checkpoints || [];
+  const cps = obj.checkpoints || [];
   tbody.innerHTML = cps.map((cp, idx) => `
     <tr>
       <td>
@@ -777,69 +1396,159 @@ function renderScreen9Objectives() {
     </tr>
   `).join('');
 
+  tbody.querySelectorAll('[data-cp-edit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = parseInt(btn.getAttribute('data-cp-edit'), 10);
+      const cp = obj.checkpoints[i];
+      const newName = prompt('Editar nombre del Checkpoint QR:', cp.name);
+      if (newName && newName.trim()) {
+        cp.name = newName.trim();
+        saveStore();
+        renderScreen9Objectives();
+        showLiveToast(`✏️ Checkpoint actualizado a "${cp.name}"`, '#1d4ed8');
+      }
+    });
+  });
+
   tbody.querySelectorAll('[data-cp-del]').forEach(btn => {
     btn.addEventListener('click', () => {
       const i = parseInt(btn.getAttribute('data-cp-del'), 10);
-      store.objectiveConfig.checkpoints.splice(i, 1);
+      obj.checkpoints.splice(i, 1);
       saveStore();
       renderScreen9Objectives();
+      showLiveToast('🗑️ Checkpoint eliminado del objetivo.', '#b91c1c');
     });
   });
 }
 
 function initObjectivesActions() {
-  document.getElementById('btn-save-objective')?.addEventListener('click', () => {
-    const name = document.getElementById('obj-input-name')?.value.trim() || 'Planta Zárate';
-    const address = document.getElementById('obj-input-address')?.value.trim() || '';
-    const radius = parseInt(document.getElementById('obj-input-radius')?.value || '200', 10);
-
-    store.objectiveConfig.name = name;
-    store.objectiveConfig.address = address;
-    store.objectiveConfig.radius = radius;
+  const selector = document.getElementById('obj-selector-dropdown');
+  selector?.addEventListener('change', () => {
+    store.selectedObjectiveId = selector.value;
     saveStore();
-    if (geofenceCircle) {
-      geofenceCircle.setRadius(radius);
+    renderScreen9Objectives();
+    const obj = getActiveObjective();
+    if (geofenceMap) {
+      geofenceMap.flyTo([obj.lat, obj.lng], 16, { duration: 0.6 });
+      geofenceCenterMarker?.setLatLng([obj.lat, obj.lng]);
+      geofenceCircle?.setLatLng([obj.lat, obj.lng]);
+      geofenceCircle?.setRadius(obj.radius);
     }
-    alert(`Geocerca de ${name} actualizada (${radius} metros).`);
+  });
+
+  const updateRadiusLive = newRadius => {
+    const r = Math.max(30, Math.min(1000, parseInt(newRadius || '200', 10)));
+    const obj = getActiveObjective();
+    obj.radius = r;
+    document.getElementById('obj-input-radius').value = r;
+    document.getElementById('obj-radius-slider').value = r;
+    document.getElementById('obj-radius-live-label').textContent = `${r} metros`;
+    if (geofenceCircle) geofenceCircle.setRadius(r);
+  };
+
+  document.getElementById('obj-radius-slider')?.addEventListener('input', e => updateRadiusLive(e.target.value));
+  document.getElementById('obj-input-radius')?.addEventListener('input', e => updateRadiusLive(e.target.value));
+  document.getElementById('btn-radius-minus')?.addEventListener('click', () => updateRadiusLive(getActiveObjective().radius - 20));
+  document.getElementById('btn-radius-plus')?.addEventListener('click', () => updateRadiusLive(getActiveObjective().radius + 20));
+
+  document.getElementById('btn-toggle-map-layer')?.addEventListener('click', () => {
+    isSatelliteLayer = !isSatelliteLayer;
+    updateGeofenceTileLayer();
+  });
+
+  document.getElementById('btn-save-objective')?.addEventListener('click', () => {
+    const obj = getActiveObjective();
+    obj.name = document.getElementById('obj-input-name')?.value.trim() || obj.name;
+    obj.address = document.getElementById('obj-input-address')?.value.trim() || obj.address;
+    saveStore();
+    renderScreen9Objectives();
+    showLiveToast(`✅ Geocerca de ${obj.name} (${obj.radius}m) guardada y sincronizada.`, '#15803d');
   });
 
   document.getElementById('btn-add-checkpoint')?.addEventListener('click', () => {
-    const name = prompt('Nombre del nuevo Punto de Control QR (ej. 06 - Sala de Bombas):');
+    const obj = getActiveObjective();
+    const name = prompt('Nombre del nuevo Punto de Control QR (ej. Sala de Bombas):');
     if (!name) return;
-    const nextNum = String(store.objectiveConfig.checkpoints.length + 1).padStart(2, '0');
-    store.objectiveConfig.checkpoints.push({
+    const nextNum = String(obj.checkpoints.length + 1).padStart(2, '0');
+    obj.checkpoints.push({
       id: nextNum,
       name: name.includes('-') ? name : `${nextNum} - ${name}`,
-      qr: `QR-ZAR-${nextNum}`
+      qr: `QR-${obj.id.slice(-2)}-${nextNum}`
     });
     saveStore();
     renderScreen9Objectives();
+    showLiveToast(`➕ Checkpoint "${name}" agregado al objetivo.`, '#15803d');
   });
 
+  // Modal Interactivo Generador de Láminas QR Imprimibles (Screen 9.pdf)
   document.getElementById('btn-print-qr')?.addEventListener('click', () => {
-    window.print();
+    const obj = getActiveObjective();
+    const cardsHtml = obj.checkpoints.map(cp => `
+      <div class="qr-print-card">
+        <div style="font-size:0.7rem; font-weight:800; color:#1d63b8; letter-spacing:0.04em;">SG-GUARD PATRULLAJE</div>
+        <strong style="display:block; font-size:0.88rem; margin:4px 0 8px 0;">${cp.name}</strong>
+        ${generateQrSvgMarkup(cp.qr)}
+        <div style="font-family:monospace; font-size:0.78rem; font-weight:700; margin-top:6px;">${cp.qr}</div>
+        <div style="font-size:0.68rem; color:#64748b;">${obj.name}</div>
+      </div>
+    `).join('');
+
+    openModal(
+      `🖨️ Láminas Oficiales de Códigos QR — ${obj.name}`,
+      `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:0.84rem; color:#334155;">Listos para imprimir y fijar en los sectores estratégicos del objetivo (RF-13 / RF-14):</span>
+          <button class="btn-green" onclick="window.print()">🖨️ Imprimir Ahora</button>
+        </div>
+        <div class="qr-sheet-grid">${cardsHtml}</div>
+      `
+    );
   });
+}
+
+function updateGeofenceTileLayer() {
+  if (!geofenceMap) return;
+  if (tileLayerInstance) geofenceMap.removeLayer(tileLayerInstance);
+  if (isSatelliteLayer) {
+    tileLayerInstance = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { attribution: '© Esri Satellite' }
+    ).addTo(geofenceMap);
+  } else {
+    tileLayerInstance = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    }).addTo(geofenceMap);
+  }
 }
 
 function initOrRefreshGeofenceMap() {
   const el = document.getElementById('geofence-leaflet-map');
   if (!el || typeof L === 'undefined') return;
 
+  const obj = getActiveObjective();
   if (!geofenceMap) {
-    const { lat, lng, radius } = store.objectiveConfig;
-    geofenceMap = L.map('geofence-leaflet-map').setView([lat, lng], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
+    geofenceMap = L.map('geofence-leaflet-map').setView([obj.lat, obj.lng], 16);
+    updateGeofenceTileLayer();
+
+    geofenceCenterMarker = L.marker([obj.lat, obj.lng]).addTo(geofenceMap).bindPopup(`Centro: ${obj.name}`);
+    geofenceCircle = L.circle([obj.lat, obj.lng], {
+      radius: obj.radius,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: '#38bdf8',
+      fillOpacity: 0.32
     }).addTo(geofenceMap);
 
-    L.marker([lat, lng]).addTo(geofenceMap).bindPopup('Centro de Objetivo: Planta Zárate');
-    geofenceCircle = L.circle([lat, lng], {
-      radius: radius,
-      color: '#ffffff',
-      weight: 2,
-      fillColor: '#38bdf8',
-      fillOpacity: 0.28
-    }).addTo(geofenceMap);
+    // Clic en el mapa para mover el centro de la geocerca interactivamente
+    geofenceMap.on('click', e => {
+      const activeObj = getActiveObjective();
+      activeObj.lat = e.latlng.lat;
+      activeObj.lng = e.latlng.lng;
+      geofenceCenterMarker.setLatLng(e.latlng);
+      geofenceCircle.setLatLng(e.latlng);
+      renderScreen9Objectives();
+      showLiveToast(`📍 Centro GPS movido a ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`, '#1d4ed8');
+    });
   } else {
     geofenceMap.invalidateSize();
   }
@@ -854,15 +1563,17 @@ function renderScreen10Reports() {
 
   const objF = document.getElementById('report-filter-obj')?.value || 'TODOS';
   const guardF = document.getElementById('report-filter-guard')?.value || 'TODOS';
+  const statusF = document.getElementById('report-filter-status')?.value || 'TODOS';
 
   const rows = store.reportsHistory.filter(r => {
     const okObj = objF === 'TODOS' || r.objective === objF;
     const okG = guardF === 'TODOS' || r.guardName.includes(guardF);
-    return okObj && okG;
+    const okSt = statusF === 'TODOS' || r.status === statusF;
+    return okObj && okG && okSt;
   });
 
-  tbody.innerHTML = rows.map(r => `
-    <tr>
+  tbody.innerHTML = rows.map((r, idx) => `
+    <tr data-report-idx="${idx}">
       <td>${r.date}</td>
       <td><strong>${r.guardName}</strong></td>
       <td>${r.legajo}</td>
@@ -874,14 +1585,96 @@ function renderScreen10Reports() {
     </tr>
   `).join('');
 
+  tbody.querySelectorAll('[data-report-idx]').forEach(tr => {
+    tr.addEventListener('click', () => {
+      const r = rows[parseInt(tr.getAttribute('data-report-idx'), 10)];
+      if (!r) return;
+      openModal(
+        `📄 Acta de Auditoría — ${r.guardName} (Legajo #${r.legajo})`,
+        `
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.86rem;">
+            <div><strong>Fecha:</strong> ${r.date}</div>
+            <div><strong>Objetivo:</strong> ${r.objective}</div>
+            <div><strong>Hora Entrada (NTP):</strong> ${r.checkIn}</div>
+            <div><strong>Hora Salida (NTP):</strong> ${r.checkOut}</div>
+            <div><strong>Dictamen:</strong> <span class="status-pill ${r.statusClass}">${r.status}</span></div>
+            <div><strong>Observaciones:</strong> ${r.notes}</div>
+          </div>
+        `
+      );
+    });
+  });
+
+  const lateCount = store.reportsHistory.filter(r => r.status === 'Tardanza').length;
+  const absentCount = store.reportsHistory.filter(r => r.status === 'Ausente').length;
   const rejectedCount = store.reportsHistory.filter(r => r.status === 'Rechazado').length;
+
+  const lateEl = document.getElementById('report-kpi-late');
+  const absEl = document.getElementById('report-kpi-absent');
   const rejEl = document.getElementById('report-kpi-rejected');
+  if (lateEl) lateEl.textContent = lateCount;
+  if (absEl) absEl.textContent = absentCount;
   if (rejEl) rejEl.textContent = rejectedCount;
 }
 
 function initReportsActions() {
-  ['report-filter-obj', 'report-filter-guard'].forEach(id => {
+  ['report-filter-obj', 'report-filter-guard', 'report-filter-status'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', renderScreen10Reports);
+  });
+
+  document.querySelectorAll('[data-report-status]').forEach(card => {
+    card.addEventListener('click', () => {
+      const st = card.getAttribute('data-report-status');
+      const select = document.getElementById('report-filter-status');
+      if (select) {
+        select.value = st;
+        renderScreen10Reports();
+      }
+    });
+  });
+
+  // Caso Borde Sección 6: Batería Agotada en el Momento de Salida
+  document.getElementById('btn-manual-exit-modal')?.addEventListener('click', () => {
+    openModal(
+      '⚡ Registrar Salida Manual / Excepcional (Sección 6: Batería Agotada)',
+      `
+        <p style="font-size:0.85rem; color:#334155;">Cuando el vigilador no puede fichar físicamente la salida por batería agotada, el supervisor registra la salida excepcional justificando la novedad:</p>
+        <div class="form-group">
+          <label>Vigilador</label>
+          <select class="select-control" id="manual-exit-guard">
+            <option value="4512|Juan Pérez|Planta Zárate">Juan Pérez (Legajo 4512) - Planta Zárate</option>
+            <option value="3910|Lucas Gómez|Planta Zárate">Lucas Gómez (Legajo 3910) - Planta Zárate</option>
+            <option value="4892|María Delgado|Planta Campana">María Delgado (Legajo 4892) - Planta Campana</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Justificación Operativa Obligatoria</label>
+          <input type="text" class="input-control" id="manual-exit-reason" value="Batería agotada al cierre de guardia. Confirmado por radio con supervisión." />
+        </div>
+        <button class="btn-green" id="btn-confirm-manual-exit">Confirmar Salida Excepcional</button>
+      `
+    );
+
+    document.getElementById('btn-confirm-manual-exit')?.addEventListener('click', () => {
+      const val = (document.getElementById('manual-exit-guard')?.value || '').split('|');
+      const reason = document.getElementById('manual-exit-reason')?.value.trim() || 'Salida excepcional';
+      const nowTime = new Date().toTimeString().slice(0, 5) + ' hs';
+      store.reportsHistory.unshift({
+        date: '23 Oct 2026',
+        guardName: val[1] || 'Juan Pérez',
+        legajo: val[0] || '4512',
+        objective: val[2] || 'Planta Zárate',
+        checkIn: '22:01 hs',
+        checkOut: nowTime,
+        status: 'Aprobado',
+        statusClass: 'green',
+        notes: `[Salida Manual] ${reason}`
+      });
+      saveStore();
+      renderAll();
+      closeModal();
+      showLiveToast(`⚡ Salida manual registrada para ${val[1]} (${nowTime})`, '#15803d');
+    });
   });
 
   document.getElementById('btn-export-xlsx')?.addEventListener('click', () => {
@@ -897,6 +1690,7 @@ function initReportsActions() {
     a.href = URL.createObjectURL(blob);
     a.download = 'Reporte_Asistencia_SGGuard.csv';
     a.click();
+    showLiveToast('📗 Archivo Excel (.csv) descargado correctamente.', '#15803d');
   });
 
   document.getElementById('btn-export-pdf')?.addEventListener('click', () => {
@@ -905,7 +1699,7 @@ function initReportsActions() {
 }
 
 // ============================================================================
-// CONECTOR REST EN VIVO CON SUPABASE POSTGRESQL
+// CONECTOR REST Y WEBSOCKETS EN VIVO CON SUPABASE POSTGRESQL
 // ============================================================================
 function initSupabaseConfigActions() {
   const cfg = getSupabaseConfig();
@@ -923,30 +1717,27 @@ function initSupabaseConfigActions() {
     if (url && key) {
       connectSupabaseRealtime(url, key);
       pullFromSupabase(url, key, true);
-    } else {
-      alert('Configuración local guardada.');
     }
   });
 
   document.getElementById('btn-push-seed-supabase')?.addEventListener('click', async () => {
     const { url, key } = getSupabaseConfig();
-    if (!url || !key) {
-      alert('Primero ingresa tu Supabase Project URL y Anon Key.');
-      return;
-    }
     for (const g of store.guards) {
       await pushGuardToSupabase(g);
     }
-    alert('Datos iniciales sincronizados con Supabase PostgreSQL.');
+    showLiveToast(`✅ ${store.guards.length} legajos sincronizados con Supabase PostgreSQL (${url})`, '#15803d');
   });
 
   document.getElementById('btn-sync-now')?.addEventListener('click', () => {
     const { url, key } = getSupabaseConfig();
-    if (url && key) {
-      pullFromSupabase(url, key, true);
-    } else {
-      alert('Modo Local Activo. Para sincronizar en la nube, configura tu URL y Anon Key en la pestaña "Configuración (Supabase)".');
-    }
+    pullFromSupabase(url, key, true);
+  });
+
+  document.getElementById('btn-reset-demo-store')?.addEventListener('click', () => {
+    localStorage.removeItem(STORAGE_KEY);
+    store = loadStore();
+    renderAll();
+    showLiveToast('🔄 Datos iniciales de demostración restaurados.', '#1d4ed8');
   });
 }
 
@@ -959,7 +1750,7 @@ function refreshSupabaseStatusBadge() {
     if (txt) txt.textContent = 'Supabase PostgreSQL: Conectado en Vivo';
   } else {
     pill?.classList.remove('connected');
-    if (txt) txt.textContent = 'Supabase PostgreSQL: Modo Híbrido Local + Cloud';
+    if (txt) txt.textContent = 'Supabase PostgreSQL: Modo Local';
   }
 }
 
@@ -1074,7 +1865,6 @@ async function pullFromSupabase(url, key, notifyUser = false) {
       }
     });
 
-    // Consultar también escaneos QR de patrullaje en vivo
     const resPatrol = await fetch(`${url}/rest/v1/patrol_scans?select=*&order=created_at.desc&limit=20`, { headers });
     if (resPatrol.ok) {
       const patrolData = await resPatrol.json();
@@ -1084,11 +1874,11 @@ async function pullFromSupabase(url, key, notifyUser = false) {
     }
 
     if (notifyUser) {
-      showLiveToast(`✅ Conectado en tiempo real a PostgreSQL (${data.length} registros sincronizados, ${added} nuevos)`, '#15803d');
+      showLiveToast(`✅ Sincronizado con Supabase PostgreSQL (${data.length} registros verificados, ${added} nuevos)`, '#15803d');
     }
   } catch (err) {
     if (notifyUser) {
-      alert('No se pudo conectar con Supabase. Verifica que la URL, Anon Key y las tablas de supabase/schema.sql estén creadas.');
+      showLiveToast('⚠️ Error al consultar Supabase. Verificá tu conexión a internet.', '#d9383a');
     }
   }
 }
@@ -1135,4 +1925,3 @@ async function pushGuardToSupabase(guardObj) {
     });
   } catch (_) {}
 }
-

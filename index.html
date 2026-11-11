@@ -32,6 +32,7 @@
         <a class="nav-link active" data-target="view-review">
           <span class="nav-icon">☑️</span>
           <span>Revisión de Asistencias</span>
+          <span class="nav-badge-pill" id="sidebar-review-badge">3</span>
         </a>
         <a class="nav-link" data-target="view-rounds">
           <span class="nav-icon">📍</span>
@@ -51,15 +52,15 @@
         </a>
         <a class="nav-link" data-target="view-config">
           <span class="nav-icon">⚙️</span>
-          <span>Configuración (Supabase)</span>
+          <span>Configuración</span>
         </a>
       </nav>
 
-      <div class="sidebar-footer">
+      <div class="sidebar-footer" id="sidebar-supervisor-card" title="Cambiar objetivo supervisado">
         <div class="sup-avatar">👤</div>
         <div class="sup-info">
           <strong>Supervisor</strong>
-          <span>Planta Zárate</span>
+          <span id="sidebar-sup-objective">Planta Zárate</span>
         </div>
         <span style="color:#94a3b8;">›</span>
       </div>
@@ -72,22 +73,58 @@
       <!-- TOPBAR SUPERIOR -->
       <header class="topbar">
         <div class="topbar-left">
-          <div class="db-status-pill" id="supabase-status-pill" title="Haz clic para configurar o sincronizar con Supabase PostgreSQL">
-            <span>🗄️</span>
-            <span id="supabase-status-text">Supabase PostgreSQL: Modo Híbrido Local + Cloud</span>
+          <div class="db-status-pill connected" id="supabase-status-pill" title="Haz clic para ver o editar conexión Supabase PostgreSQL">
+            <span class="live-pulse-dot"></span>
+            <span id="supabase-status-text">Supabase PostgreSQL: Conectado en Vivo</span>
           </div>
-          <span style="font-size:0.8rem; color:#64748b;" id="live-ntp-clock">🕒 Reloj NTP Securizado: --:--:-- hs</span>
+          <span style="font-size:0.8rem; color:#64748b; font-weight:500;" id="live-ntp-clock">🕒 Reloj NTP Securizado: --:--:-- hs</span>
         </div>
 
         <div class="topbar-right">
-          <button class="btn-outline" id="btn-sim-apk-checkin" style="padding:5px 12px; font-size:0.78rem;">
-            📱 Simular Fichaje desde APK
-          </button>
-          <div class="notif-bell" id="btn-sync-now" title="Sincronizar con Supabase ahora">
+          <!-- Menú Desplegable de Simulación Interactiva desde APK -->
+          <div class="sim-dropdown-wrapper">
+            <button class="btn-outline" id="btn-toggle-sim-menu" style="padding:6px 12px; font-size:0.78rem;">
+              📱 Simular Evento del Celular ▾
+            </button>
+            <div class="sim-menu-popover" id="sim-menu-popover">
+              <button class="sim-option-btn" data-sim-type="ok">
+                <strong>✅ Fichaje Entrada Conforme</strong>
+                <span>Juan Pérez · 4 fotos OK · GPS en rango (14m)</span>
+              </button>
+              <button class="sim-option-btn" data-sim-type="epp">
+                <strong>⚠️ Alerta EPP (Calzado)</strong>
+                <span>Lucas Gómez · Sin borceguíes reglamentarios</span>
+              </button>
+              <button class="sim-option-btn" data-sim-type="gps">
+                <strong>📍 Alerta Fuera de Geocerca (215m)</strong>
+                <span>María Delgado · Fichaje fuera del radio tolerado</span>
+              </button>
+              <button class="sim-option-btn" data-sim-type="offline">
+                <strong>📶 Sincronización Diferida (Subsuelo)</strong>
+                <span>Carlos Ruiz · Lote subido tras recuperar señal 4G</span>
+              </button>
+              <button class="sim-option-btn" data-sim-type="qr">
+                <strong>🛡️ Escaneo de Punto QR en Ronda</strong>
+                <span>Avanza el progreso de patrullaje en vivo</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Campana de Notificaciones con Bandeja Interactiva -->
+          <div class="notif-bell" id="btn-notif-bell" title="Ver eventos en tiempo real">
             🔔
             <span class="notif-badge" id="pending-tray-badge">3</span>
           </div>
-          <button class="logout-btn" onclick="alert('Sesión de Supervisor activa en Planta Zárate.')">
+
+          <div class="notif-drawer" id="notif-drawer">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
+              <strong style="font-size:0.84rem;">Eventos Recibidos en Vivo</strong>
+              <button class="btn-outline" id="btn-sync-now" style="padding:3px 8px; font-size:0.7rem;">🔄 Sincronizar</button>
+            </div>
+            <div id="notif-drawer-list" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; font-size:0.76rem;"></div>
+          </div>
+
+          <button class="logout-btn" id="btn-topbar-logout">
             <span>[→</span>
             <span>Cerrar sesión</span>
           </button>
@@ -95,48 +132,50 @@
       </header>
 
       <!-- ==================================================================
-           VISTA INICIO (RESUMEN EJECUTIVO + APK + SUPABASE)
+           VISTA INICIO (RESUMEN EJECUTIVO DINÁMICO)
            ================================================================== -->
       <section class="view-container" id="view-home">
         <div class="section-header-row">
           <div class="section-title-group">
             <div class="blue-check-circle">✓</div>
             <div>
-              <h2>Panel Central SG-Guard (App Android + Backoffice Web)</h2>
-              <p>Contingente de 80 vigiladores distribuidos en 15 objetivos operativos con operación Offline-First.</p>
+              <h2>Centro de Operaciones SG-Guard en Tiempo Real</h2>
+              <p>Contingente de 80 vigiladores distribuidos en 15 objetivos operativos con sincronización PostgreSQL en vivo.</p>
             </div>
           </div>
-          <a href="apk/SG-Guard-App-debug.apk" download class="btn-green" style="text-decoration:none;">
-            📲 Descargar APK Android (SG-Guard)
-          </a>
+          <div style="display:flex; gap:10px;">
+            <a href="apk/SG-Guard-App-debug.apk" download class="btn-green" style="text-decoration:none;">
+              📲 Descargar APK Android
+            </a>
+          </div>
         </div>
 
         <div class="kpi-row-4">
-          <div class="kpi-card">
+          <div class="kpi-card" onclick="document.querySelector('[data-target=view-personal]').click()">
             <div>
               <div class="kpi-label">Contingente Activo</div>
-              <div class="kpi-num">78 / 80</div>
+              <div class="kpi-num" id="home-kpi-guards">5</div>
             </div>
             <span style="font-size:1.8rem;">🛡️</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" onclick="document.querySelector('[data-target=view-objectives]').click()">
             <div>
-              <div class="kpi-label">Objetivos Cubiertos</div>
+              <div class="kpi-label">Objetivos Configurados</div>
               <div class="kpi-num">15 / 15</div>
             </div>
             <span style="font-size:1.8rem;">🎯</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" onclick="document.querySelector('[data-target=view-review]').click()">
             <div>
               <div class="kpi-label">Pendientes Revisión Quíntuple</div>
-              <div class="kpi-num" id="home-kpi-pending">3</div>
+              <div class="kpi-num" id="home-kpi-pending" style="color:#1d63b8;">3</div>
             </div>
             <span style="font-size:1.8rem;">☑️</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" onclick="document.querySelector('[data-target=view-rounds]').click()">
             <div>
               <div class="kpi-label">Rondas QR Completadas</div>
-              <div class="kpi-num">14</div>
+              <div class="kpi-num" id="home-kpi-rounds" style="color:#259c58;">14</div>
             </div>
             <span style="font-size:1.8rem;">📍</span>
           </div>
@@ -144,29 +183,32 @@
 
         <div class="objectives-top-grid">
           <div class="white-panel">
-            <h3>📱 Arquitectura App Móvil Android + Backoffice</h3>
-            <p style="font-size:0.86rem; color:var(--text-body); line-height:1.5;">
-              El proyecto unifica en esta misma carpeta el proyecto nativo de <strong>Android Studio (Kotlin, API 28+)</strong>,
-              la base de datos local encriptada <strong>SQLite Offline-First (AES-256-GCM)</strong> con cola de sincronización
-              idempotente por <code>GUID</code>, el esquema <strong>Supabase PostgreSQL</strong> (<code>supabase/schema.sql</code>)
-              y el <strong>Backoffice Web SG-Guard</strong>.
-            </p>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
-              <button class="btn-blue" onclick="document.querySelector('[data-target=view-review]').click()">
-                Ir a Bandeja Quíntuple (Screen 6)
-              </button>
-              <button class="btn-outline" onclick="document.querySelector('[data-target=view-rounds]').click()">
-                Ver Rondas QR (Screen 7)
-              </button>
-              <button class="btn-outline" onclick="document.querySelector('[data-target=view-config]').click()">
-                Configurar Supabase PostgreSQL
-              </button>
-            </div>
+            <h3>⚡ Actividad Reciente (APK Android ↔ Supabase PostgreSQL)</h3>
+            <div id="home-recent-sync-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.84rem;"></div>
           </div>
 
           <div class="white-panel">
-            <h3>⚡ Últimas Sincronizaciones Recibidas del Móvil</h3>
-            <div id="home-recent-sync-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.84rem;"></div>
+            <h3>🎯 Accesos Rápidos de Supervisión</h3>
+            <p style="font-size:0.85rem; color:var(--text-body); line-height:1.5;">
+              Seleccioná un módulo para auditar evidencias fotográficas con lupa interactiva, monitorear el avance de rondas QR en el mapa o imprimir láminas QR para los objetivos.
+            </p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+              <button class="btn-blue" onclick="document.querySelector('[data-target=view-review]').click()">
+                ☑️ Bandeja Quíntuple (Screen 6)
+              </button>
+              <button class="btn-outline" onclick="document.querySelector('[data-target=view-rounds]').click()">
+                📍 Monitoreo de Rondas (Screen 7)
+              </button>
+              <button class="btn-outline" onclick="document.querySelector('[data-target=view-personal]').click()">
+                👥 Personal y Legajos (Screen 8)
+              </button>
+              <button class="btn-outline" onclick="document.querySelector('[data-target=view-objectives]').click()">
+                🎯 Geocercas y QR (Screen 9)
+              </button>
+              <button class="btn-outline" onclick="document.querySelector('[data-target=view-reports]').click()">
+                📊 Reportes y Excel (Screen 10)
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -175,13 +217,19 @@
            SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA (RF-11)
            ================================================================== -->
       <section class="view-container active" id="view-review">
+        <!-- Selector Rápido de Cola en Vivo -->
+        <div class="queue-chips-strip" id="review-queue-chips"></div>
+
         <!-- Strip Superior de Metadatos (Idéntico a Screen 6.pdf) -->
         <div class="meta-strip-bar">
           <div class="meta-strip-items" id="review-meta-strip"></div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn-outline" id="btn-prev-checkin" style="padding:5px 10px;">◀ Anterior</button>
+            <button class="btn-outline" id="btn-compare-faces" style="padding:5px 10px; font-size:0.76rem;" title="Comparar Foto Legajo vs Rostro en Vivo">
+              🔍 Comparar Biometría
+            </button>
+            <button class="btn-outline" id="btn-prev-checkin" style="padding:5px 10px;" title="Atajo: Flecha Izquierda">◀</button>
             <span id="review-queue-counter" style="font-size:0.82rem; font-weight:700;">1 / 3</span>
-            <button class="btn-outline" id="btn-next-checkin" style="padding:5px 10px;">Siguiente ▶</button>
+            <button class="btn-outline" id="btn-next-checkin" style="padding:5px 10px;" title="Atajo: Flecha Derecha">▶</button>
           </div>
         </div>
 
@@ -191,38 +239,52 @@
             <div class="blue-check-circle">✓</div>
             <div>
               <h2>Bandeja de Revisión Quíntuple de Asistencia</h2>
-              <p>Verificá los 5 registros de la marcación y confirmá la identidad, uniforme, credencial y calzado del personal.</p>
+              <p>Verificá los 5 registros de la marcación (clic en cualquier foto para lupa/zoom) y confirmá el checklist del personal.</p>
             </div>
           </div>
+          <span style="font-size:0.75rem; color:var(--text-muted);">Atajos: <strong>[A]</strong> Aprobar · <strong>[R]</strong> Rechazar · <strong>[F]</strong> Nueva Foto · <strong>[←/→]</strong> Navegar</span>
         </div>
 
-        <!-- Grid Quíntuple (5 Tarjetas Simultáneas - Screen 6.pdf) -->
+        <!-- Grid Quíntuple (5 Tarjetas Simultáneas con Zoom - Screen 6.pdf) -->
         <div class="quintuple-grid" id="quintuple-cards-container"></div>
 
-        <!-- Checklist de Cumplimiento (Screen 6.pdf) -->
-        <div class="checklist-box">
-          <h4>📋 Checklist de Cumplimiento</h4>
-          <div class="checklist-options">
-            <label class="check-label">
-              <input type="checkbox" id="chk-identidad" checked />
-              <span>Identidad</span>
-            </label>
-            <label class="check-label">
-              <input type="checkbox" id="chk-uniforme" checked />
-              <span>Uniforme</span>
-            </label>
-            <label class="check-label">
-              <input type="checkbox" id="chk-credencial" checked />
-              <span>Credencial</span>
-            </label>
-            <label class="check-label">
-              <input type="checkbox" id="chk-calzado" checked />
-              <span>Calzado</span>
-            </label>
+        <!-- Checklist de Cumplimiento Dinámico + Motivos Rápidos (Screen 6.pdf) -->
+        <div class="checklist-row-wrapper">
+          <div class="checklist-box">
+            <h4>
+              <span>📋 Checklist de Cumplimiento</span>
+              <span id="checklist-summary-tag" style="font-size:0.75rem; color:var(--green-ok);">4/4 Verificados</span>
+            </h4>
+            <div class="checklist-options">
+              <label class="check-label">
+                <input type="checkbox" id="chk-identidad" data-card-step="2" checked />
+                <span>Identidad</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chk-uniforme" data-card-step="3" checked />
+                <span>Uniforme</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chk-credencial" data-card-step="4" checked />
+                <span>Credencial</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chk-calzado" data-card-step="5" checked />
+                <span>Calzado</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="quick-reasons-row">
+            <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">Motivos rápidos:</span>
+            <button class="reason-chip" data-reason="Sin calzado de seguridad reglamentario">🥾 Sin calzado reglamentario</button>
+            <button class="reason-chip" data-reason="Foto de credencial ilegible o desenfocada">🪪 Credencial ilegible</button>
+            <button class="reason-chip" data-reason="Sin chaleco reflectivo ni distintivo visible">🦺 Sin chaleco reflectivo</button>
+            <button class="reason-chip" data-reason="Marcación fuera de geocerca sin aviso previo">📍 Fuera de geocerca</button>
           </div>
         </div>
 
-        <!-- Barra de Acción Inferior Azul Marino (Screen 6.pdf) -->
+        <!-- Barra de Acción Inferior Azul Marino con Contador 0/200 (Screen 6.pdf) -->
         <div class="tray-bottom-bar">
           <button class="btn-approve-big" id="btn-approve-checkin">
             <strong>✓ APROBAR</strong>
@@ -234,13 +296,16 @@
             <span>Indicar motivo obligatorio</span>
           </button>
 
-          <input
-            type="text"
-            class="reject-reason-input"
-            id="input-reject-reason"
-            maxlength="200"
-            placeholder="Motivo de rechazo (ej. Sin calzado de seguridad reglamentario)..."
-          />
+          <div class="reject-input-wrapper">
+            <input
+              type="text"
+              class="reject-reason-input"
+              id="input-reject-reason"
+              maxlength="200"
+              placeholder="Motivo de rechazo..."
+            />
+            <span class="char-counter-badge" id="reject-char-counter">0/200</span>
+          </div>
 
           <button class="btn-retake-big" id="btn-retake-photo">
             <strong>📷 PEDIR FOTO NUEVA</strong>
@@ -258,34 +323,35 @@
             <div class="blue-check-circle">✓</div>
             <div>
               <h2>Monitoreo de Patrullaje y Rondas en Tiempo Real</h2>
-              <p>Seguimiento en vivo y control de checkpoints QR</p>
+              <p>Seguimiento en vivo y control de checkpoints QR (clic en un guardia o punto para enfocar en el mapa)</p>
             </div>
           </div>
-          <div style="display:flex; gap:10px;">
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button class="btn-green" id="btn-advance-round-live">▶ Simular Escaneo QR en Vivo</button>
             <input type="text" class="input-control" id="rounds-search-input" placeholder="🔍 Buscar guardia u objetivo..." />
           </div>
         </div>
 
-        <!-- 3 KPIs de Rondas (Screen 7.pdf) -->
+        <!-- 3 KPIs Interactivos de Rondas (Screen 7.pdf) -->
         <div class="kpi-row-3">
-          <div class="kpi-card">
+          <div class="kpi-card" data-round-filter="Completada">
             <div>
               <div class="kpi-label">Rondas Completadas</div>
-              <div class="kpi-num">14</div>
+              <div class="kpi-num" id="rounds-kpi-completed">14</div>
             </div>
             <div class="blue-check-circle" style="background:#259c58; width:42px; height:42px;">✓</div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-round-filter="En Progreso">
             <div>
               <div class="kpi-label">Rondas En Curso</div>
-              <div class="kpi-num">2</div>
+              <div class="kpi-num" id="rounds-kpi-active">2</div>
             </div>
             <span style="font-size:1.8rem; color:#2b7de9;">((•))</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-round-filter="Alerta: Retraso">
             <div>
               <div class="kpi-label">Rondas Incompletas/Alertas</div>
-              <div class="kpi-num">1</div>
+              <div class="kpi-num" id="rounds-kpi-alerts">1</div>
             </div>
             <span style="font-size:1.8rem; color:#d97706;">⚠️</span>
           </div>
@@ -294,7 +360,10 @@
         <!-- Grid 3 Columnas: Mapa Planta Zárate | Tabla Rondas Activas | Detalle de Ronda (Screen 7.pdf) -->
         <div class="rounds-grid-3">
           <div class="white-panel">
-            <h3>Planta Zárate</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 id="rounds-map-title">Planta Zárate</h3>
+              <button class="btn-outline" id="btn-reset-rounds-filter" style="padding:3px 8px; font-size:0.72rem;">Ver Todas</button>
+            </div>
             <div id="rounds-leaflet-map"></div>
           </div>
 
@@ -317,7 +386,7 @@
           <div class="white-panel">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <h3 id="round-detail-title">Detalle de Ronda - Juan Pérez</h3>
-              <span style="font-size:0.75rem; color:var(--text-muted);">QR Auditado</span>
+              <span style="font-size:0.72rem; color:var(--primary-blue); font-weight:600;">Clic para marcar/ver</span>
             </div>
             <div class="timeline-list" id="round-detail-timeline"></div>
           </div>
@@ -349,13 +418,13 @@
         </div>
 
         <div class="personal-split">
-          <!-- Tabla Izquierda (Screen 8.pdf) -->
+          <!-- Tabla Izquierda (Screen 8.pdf - Clic en fila para editar) -->
           <div class="white-panel">
             <div class="section-title-group" style="margin-bottom:6px;">
               <div class="blue-check-circle">✓</div>
               <div>
                 <h2>Gestión de Vigiladores y Legajos</h2>
-                <p>Administración de perímetros de control y vigiladores para rondas.</p>
+                <p>Hacé clic en cualquier vigilador de la tabla para editar su legajo, foto patrón o estado en vivo.</p>
               </div>
             </div>
 
@@ -377,12 +446,14 @@
 
           <!-- Formulario Lateral Derecho: Alta / Edición de Vigilador (Screen 8.pdf) -->
           <div class="white-panel">
-            <h3>Alta / Edición de Vigilador</h3>
+            <h3 id="personal-form-title">Alta / Edición de Vigilador</h3>
             <div class="form-group">
               <label>Foto de Legajo Patrón (Requerida)</label>
+              <input type="file" id="guard-photo-file-input" accept="image/*" style="display:none;" />
               <div class="upload-dropzone" id="guard-photo-dropzone">
-                <div style="font-size:1.6rem; margin-bottom:4px;">📷</div>
-                Arrastrá o subí la foto de referencia oficial para la comparación biométrica facial.
+                <img id="guard-photo-preview" src="" alt="" style="display:none; width:76px; height:76px; border-radius:8px; object-fit:cover; margin:0 auto 6px auto;" />
+                <div id="guard-dropzone-icon" style="font-size:1.6rem; margin-bottom:4px;">📷</div>
+                <span id="guard-dropzone-text">Arrastrá o hacé clic para subir la foto de referencia oficial para comparación biométrica.</span>
               </div>
             </div>
             <div class="form-group">
@@ -413,9 +484,16 @@
                 <option value="Mañana (06:00 a 14:00)">Mañana (06:00 a 14:00)</option>
               </select>
             </div>
+            <div class="form-group">
+              <label>Estado Operativo</label>
+              <select class="select-control" id="form-guard-status">
+                <option value="Activo">Activo</option>
+                <option value="Licencia">Licencia</option>
+              </select>
+            </div>
             <div style="display:flex; gap:10px; margin-top:8px;">
               <button class="btn-green" id="btn-save-guard">Guardar</button>
-              <button class="btn-outline" id="btn-cancel-guard">Cancelar</button>
+              <button class="btn-outline" id="btn-cancel-guard">Limpiar</button>
             </div>
           </div>
         </div>
@@ -430,8 +508,16 @@
             <div class="blue-check-circle">✓</div>
             <div>
               <h2>Gestión de Objetivos, Geocercas y Puntos QR</h2>
-              <p>Administración de predios, perímetros de control y checkpoints para rondas.</p>
+              <p>Administración interactiva de predios, radio de geocerca en vivo y generador de láminas QR.</p>
             </div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label style="font-size:0.82rem; font-weight:600;">Seleccionar Objetivo:</label>
+            <select class="select-control" id="obj-selector-dropdown">
+              <option value="OBJ-001">Planta Zárate (Ruta 9 Km 84)</option>
+              <option value="OBJ-002">Oficina central (Av. Alem 855, CABA)</option>
+              <option value="OBJ-003">Planta Campana (Ruta 6 Km 4.5)</option>
+            </select>
           </div>
         </div>
 
@@ -448,22 +534,31 @@
               <input type="text" class="input-control" id="obj-input-address" value="Ruta Nacional 9, Km 84, Zárate, Buenos Aires" />
             </div>
             <div class="form-group">
-              <label>Coordenadas GPS</label>
+              <label>Coordenadas GPS (Clic en el mapa para mover el centro)</label>
               <input type="text" class="input-control" id="obj-input-coords" value="Latitud: -34.09845 / Longitud: -59.02847" />
             </div>
             <div class="form-group">
-              <label>Radio de Tolerancia</label>
-              <div style="display:flex; align-items:center; gap:10px;">
-                <input type="number" class="input-control" id="obj-input-radius" value="200" style="width:140px;" />
-                <span style="font-size:0.85rem; color:var(--text-muted);">metros</span>
-                <button class="btn-green" id="btn-save-objective" style="margin-left:auto;">Guardar Cambios</button>
+              <label>Radio de Tolerancia (<span id="obj-radius-live-label">200 metros</span>)</label>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <input type="number" class="input-control" id="obj-input-radius" value="200" min="30" max="1000" style="width:110px;" />
+                <div class="radius-stepper-group">
+                  <button class="radius-step-btn" id="btn-radius-minus" type="button">−</button>
+                  <button class="radius-step-btn" id="btn-radius-plus" type="button">+</button>
+                </div>
+                <input type="range" id="obj-radius-slider" min="50" max="600" step="10" value="200" style="flex:1; accent-color:#259c58;" />
+                <button class="btn-green" id="btn-save-objective">Guardar Cambios</button>
               </div>
             </div>
           </div>
 
           <!-- Geocerca en Mapa Satelital (Screen 9.pdf) -->
           <div class="white-panel">
-            <h3>Geocerca en Mapa Satelital</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3>Geocerca en Mapa Satelital</h3>
+              <button class="btn-outline" id="btn-toggle-map-layer" style="padding:4px 10px; font-size:0.75rem;">
+                🛰️ Alternar Satélite / Callejero
+              </button>
+            </div>
             <div id="geofence-leaflet-map"></div>
           </div>
         </div>
@@ -503,7 +598,10 @@
               <p>Análisis de presentismo, cumplimiento de horarios y descargas de auditoría</p>
             </div>
           </div>
-          <div style="display:flex; gap:10px;">
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn-blue" id="btn-manual-exit-modal" title="Caso Borde Sección 6: Batería agotada en el móvil">
+              ⚡ Registrar Salida Manual
+            </button>
             <button class="btn-green" id="btn-export-xlsx">📗 Exportar a Excel (.xlsx)</button>
             <button class="btn-outline" id="btn-export-pdf">📄 Descargar Informe PDF</button>
           </div>
@@ -514,55 +612,66 @@
           <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
             <div class="form-group">
               <label>Selector de Fechas</label>
-              <input type="text" class="input-control" value="📅 01/10/2026 - 23/10/2026" style="min-width:210px;" />
+              <input type="text" class="input-control" id="report-filter-date" value="01/10/2026 - 23/10/2026" style="min-width:200px;" />
             </div>
             <div class="form-group">
               <label>Objetivo</label>
-              <select class="select-control" id="report-filter-obj" style="min-width:180px;">
-                <option value="TODOS">Todos (Planta Zárate)</option>
+              <select class="select-control" id="report-filter-obj" style="min-width:170px;">
+                <option value="TODOS">Todos</option>
                 <option value="Planta Zárate">Planta Zárate</option>
                 <option value="Planta Campana">Planta Campana</option>
+                <option value="Oficina central">Oficina central</option>
               </select>
             </div>
             <div class="form-group">
               <label>Vigilador</label>
-              <select class="select-control" id="report-filter-guard" style="min-width:180px;">
+              <select class="select-control" id="report-filter-guard" style="min-width:170px;">
                 <option value="TODOS">Todos</option>
                 <option value="Juan Pérez">Juan Pérez (4512)</option>
                 <option value="Lucas Gómez">Lucas Gómez (3910)</option>
                 <option value="María Delgado">María Delgado (4892)</option>
               </select>
             </div>
+            <div class="form-group">
+              <label>Estado</label>
+              <select class="select-control" id="report-filter-status" style="min-width:150px;">
+                <option value="TODOS">Todos los estados</option>
+                <option value="Aprobado">Aprobado</option>
+                <option value="Tardanza">Tardanza</option>
+                <option value="Rechazado">Rechazado</option>
+                <option value="Ausente">Ausente</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <!-- 4 KPIs de Reportes (Screen 10.pdf) -->
+        <!-- 4 KPIs Interactivos de Reportes (Screen 10.pdf) -->
         <div class="kpi-row-4">
-          <div class="kpi-card">
+          <div class="kpi-card" data-report-status="TODOS">
             <div>
               <div class="kpi-label">Total Horas Trabajadas</div>
               <div class="kpi-num">1.240 hs</div>
             </div>
             <span style="font-size:1.6rem;">🕒</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-report-status="Tardanza">
             <div>
               <div class="kpi-label">Tardanzas</div>
-              <div class="kpi-num" style="color:#d97706;">3</div>
+              <div class="kpi-num" id="report-kpi-late" style="color:#d97706;">1</div>
             </div>
             <span style="font-size:1.6rem; color:#d97706;">⚠️</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-report-status="Ausente">
             <div>
               <div class="kpi-label">Ausencias</div>
-              <div class="kpi-num" style="color:#b91c1c;">1</div>
+              <div class="kpi-num" id="report-kpi-absent" style="color:#b91c1c;">1</div>
             </div>
             <span style="font-size:1.6rem; color:#b91c1c;">🔕</span>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card" data-report-status="Rechazado">
             <div>
               <div class="kpi-label">Marcaciones Rechazadas</div>
-              <div class="kpi-num" id="report-kpi-rejected" style="color:#991b1b;">2</div>
+              <div class="kpi-num" id="report-kpi-rejected" style="color:#991b1b;">1</div>
             </div>
             <span style="font-size:1.6rem; color:#991b1b;">✖️</span>
           </div>
@@ -570,7 +679,7 @@
 
         <!-- Tabla Historial de Marcaciones y Auditoría (Screen 10.pdf) -->
         <div class="white-panel">
-          <h3>Historial de Marcaciones y Auditoría</h3>
+          <h3>Historial de Marcaciones y Auditoría (Clic en una fila para ver acta completa)</h3>
           <table class="sg-table">
             <thead>
               <tr>
@@ -597,38 +706,37 @@
           <div class="section-title-group">
             <div class="blue-check-circle">🗄️</div>
             <div>
-              <h2>Conexión Base de Datos Central Supabase (PostgreSQL + REST API)</h2>
-              <p>Vincula en tiempo real este Backoffice Web con el APK instalado en los smartphones Android de los vigiladores.</p>
+              <h2>Conexión Base de Datos Central Supabase (PostgreSQL + Realtime)</h2>
+              <p>Vinculación activa en tiempo real entre el Backoffice Web y el APK Android.</p>
             </div>
           </div>
+          <button class="btn-outline" id="btn-reset-demo-store">🔄 Restaurar Datos Demo Iniciales</button>
         </div>
 
         <div class="objectives-top-grid">
           <div class="white-panel">
-            <h3>Credenciales de Proyecto Supabase</h3>
+            <h3>Credenciales Activas de tu Proyecto Supabase</h3>
             <div class="form-group">
               <label>Supabase Project URL</label>
-              <input type="text" class="input-control" id="cfg-supabase-url" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+              <input type="text" class="input-control" id="cfg-supabase-url" />
             </div>
             <div class="form-group">
-              <label>Supabase Anon Public Key</label>
-              <input type="password" class="input-control" id="cfg-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+              <label>Supabase Publishable / Anon Key</label>
+              <input type="text" class="input-control" id="cfg-supabase-key" />
             </div>
             <div style="display:flex; gap:10px; margin-top:10px;">
-              <button class="btn-green" id="btn-save-supabase-cfg">Guardar y Conectar a Supabase</button>
-              <button class="btn-blue" id="btn-push-seed-supabase">Subir Datos Iniciales a Supabase</button>
+              <button class="btn-green" id="btn-save-supabase-cfg">Guardar y Reconectar</button>
+              <button class="btn-blue" id="btn-push-seed-supabase">Sincronizar Legajos a Supabase</button>
             </div>
-            <p id="cfg-supabase-feedback" style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">
-              Ejecutá el archivo <code>supabase/schema.sql</code> en el SQL Editor de tu proyecto Supabase para crear las tablas con idempotencia por GUID.
-            </p>
           </div>
 
           <div class="white-panel">
-            <h3>Parámetros Anti-Fraude y Operación Offline (RF-02, RF-04, RF-08)</h3>
-            <p style="font-size:0.85rem; color:var(--text-body); line-height:1.55;">
-              • <strong>Timestamp Securizado (RF-02):</strong> Sincronización vía RPC <code>get_server_ntp_time()</code> + <code>SystemClock.elapsedRealtime()</code> en el APK.<br/>
-              • <strong>Idempotencia en Sincronización (Sección 6):</strong> Columna <code>guid UUID UNIQUE</code> que descarta duplicados ante cortes de red 3G/4G.<br/>
-              • <strong>Compresión Diferenciada (Sección 5):</strong> Rostro y Credencial al 85% JPEG (OCR/Biometría), Torso y Calzado al 60% JPEG.
+            <h3>Estado de Módulos y Seguridad Operativa</h3>
+            <p style="font-size:0.85rem; color:var(--text-body); line-height:1.6;">
+              • <strong>Motor Central:</strong> PostgreSQL en Supabase (<code>cizfsnatlsxlonjshcts.supabase.co</code>).<br/>
+              • <strong>Motor Local Móvil:</strong> SQLite Encriptado AES-256-GCM (<code>AndroidKeyStore</code>).<br/>
+              • <strong>Anti-Fraude Horario (RF-02):</strong> Reloj NTP + Monotonic Uptime Clock.<br/>
+              • <strong>Idempotencia (Sección 6):</strong> Clave <code>guid UUID UNIQUE</code> contra duplicados.
             </p>
           </div>
         </div>
@@ -636,6 +744,20 @@
     </div>
   </div>
 
+  <!-- ======================================================================
+       MODAL INTERACTIVO MULTIPROPÓSITO (LUPA ZOOM, BIOMETRÍA, LÁMINAS QR)
+       ====================================================================== -->
+  <div class="modal-backdrop" id="app-modal-backdrop">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h3 id="app-modal-title">Inspector SG-Guard</h3>
+        <button class="modal-close-btn" id="app-modal-close">✕</button>
+      </div>
+      <div class="modal-body" id="app-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Notificaciones Toast en Vivo -->
   <div id="live-toast-container" style="position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:10px;"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -643,4 +765,3 @@
   <script src="js/app.js"></script>
 </body>
 </html>
-
