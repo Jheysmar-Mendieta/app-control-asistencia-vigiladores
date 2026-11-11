@@ -1040,10 +1040,8 @@ function initRoundsActions() {
     roundsStatusFilter = 'TODOS';
     document.querySelectorAll('[data-round-filter]').forEach(c => c.classList.remove('active-filter'));
     renderScreen7Rounds();
-    const activeRound = store.activeRounds[selectedRoundIndex] || store.activeRounds[0];
-    if (roundsMap && activeRound?.checkpoints?.length) {
-      const bounds = L.latLngBounds(activeRound.checkpoints.map(c => [c.lat || -34.09845, c.lng || -59.02847]));
-      roundsMap.fitBounds(bounds.pad(0.28));
+    if (roundsMap) {
+      roundsMap.setView([-34.0982, -59.0286], 16, { animate: true });
     }
   });
 
@@ -1182,22 +1180,13 @@ function initOrRefreshRoundsMap() {
 
   if (!roundsMap) {
     roundsMap = L.map('rounds-leaflet-map').setView([-34.0982, -59.0286], 16);
-    const streetLayer = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       {
-        subdomains: 'abcd',
         maxZoom: 19,
-        attribution: '© OpenStreetMap · © CARTO'
+        attribution: '© Esri StreetMap'
       }
     ).addTo(roundsMap);
-
-    // Fallback automático a Esri Street Map si la red local bloquea CARTO
-    streetLayer.on('tileerror', () => {
-      L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-        { attribution: '© Esri StreetMap' }
-      ).addTo(roundsMap);
-    });
 
     refreshRoundsMapMarkers(store.activeRounds[selectedRoundIndex] || store.activeRounds[0]);
   } else {
@@ -1240,10 +1229,6 @@ function refreshRoundsMapMarkers(roundObj) {
       .bindPopup(`<strong>${cp.name}</strong><br/>Guardia: ${roundObj.guardName}<br/>Estado: ${cp.time} (${cp.gps})`);
     roundsMarkers.push(marker);
   });
-
-  if (pts.length) {
-    roundsMap.fitBounds(L.latLngBounds(pts).pad(0.28));
-  }
 }
 
 // ============================================================================
@@ -1550,24 +1535,13 @@ function updateGeofenceTileLayer() {
   if (isSatelliteLayer) {
     tileLayerInstance = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      { attribution: '© Esri Satellite' }
+      { maxZoom: 19, attribution: '© Esri Satellite' }
     ).addTo(geofenceMap);
   } else {
     tileLayerInstance = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      {
-        subdomains: 'abcd',
-        maxZoom: 19,
-        attribution: '© OpenStreetMap · © CARTO'
-      }
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 19, attribution: '© Esri StreetMap' }
     ).addTo(geofenceMap);
-
-    tileLayerInstance.on('tileerror', () => {
-      tileLayerInstance = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-        { attribution: '© Esri StreetMap' }
-      ).addTo(geofenceMap);
-    });
   }
 }
 
