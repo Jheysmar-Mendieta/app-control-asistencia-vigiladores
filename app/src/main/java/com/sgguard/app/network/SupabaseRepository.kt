@@ -26,18 +26,20 @@ object SupabaseRepository {
     private const val PREFS_NAME = "sgguard_supabase_config"
     private const val KEY_URL = "supabase_url"
     private const val KEY_ANON = "supabase_anon_key"
-    private const val DEFAULT_LOCAL_SERVER_URL = "http://192.168.0.116:3000"
+    private const val DEFAULT_SUPABASE_URL = "https://cizfsnatlsxlonjshcts.supabase.co"
+    private const val DEFAULT_SUPABASE_KEY = "sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-"
 
     fun getSupabaseUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val saved = prefs.getString(KEY_URL, "") ?: ""
-        return if (saved.isNotBlank()) saved else DEFAULT_LOCAL_SERVER_URL
+        return if (saved.startsWith("https://")) saved else DEFAULT_SUPABASE_URL
     }
 
     fun getSupabaseAnonKey(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val enc = prefs.getString(KEY_ANON, "") ?: ""
-        return if (enc.isNotEmpty()) CryptoManager.decrypt(enc) else ""
+        val dec = if (enc.isNotEmpty()) CryptoManager.decrypt(enc) else ""
+        return if (dec.isNotBlank()) dec else DEFAULT_SUPABASE_KEY
     }
 
     fun saveConfig(context: Context, url: String, anonKey: String) {

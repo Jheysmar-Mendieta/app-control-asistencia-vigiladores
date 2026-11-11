@@ -241,15 +241,17 @@ function saveStore() {
   updateBadges();
 }
 
+const DEFAULT_SUPABASE_URL = 'https://cizfsnatlsxlonjshcts.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-';
+
 function getSupabaseConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(SUPABASE_CFG_KEY));
-    if (saved && saved.url) return saved;
+    if (saved && saved.url && saved.url.startsWith('https://') && saved.key) {
+      return saved;
+    }
   } catch (_) {}
-  const defaultUrl = window.location.protocol.startsWith('http')
-    ? window.location.origin
-    : 'http://192.168.0.116:3000';
-  return { url: defaultUrl, key: '' };
+  return { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_KEY };
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -348,6 +350,34 @@ function initNavigation() {
     saveStore();
     renderAll();
     document.querySelector('[data-target="view-review"]')?.click();
+
+    // También lo inserta en la tabla checkins de Supabase PostgreSQL
+    const { url, key } = getSupabaseConfig();
+    if (url && key) {
+      fetch(`${url}/rest/v1/checkins?on_conflict=guid`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify({
+          id: newItem.id,
+          guid: newItem.guid,
+          legajo: newItem.legajo,
+          guard_name: newItem.guardName,
+          objective_id: 'OBJ-001',
+          objective_name: newItem.objectiveName,
+          shift: newItem.shift,
+          type: 'ENTRADA',
+          timestamp_ntp: new Date().toISOString().slice(0, 19).replace('T', ' '),
+          within_geofence: true,
+          notes: newItem.notes,
+          review_status: 'PENDIENTE'
+        })
+      }).catch(() => {});
+    }
   });
 }
 
