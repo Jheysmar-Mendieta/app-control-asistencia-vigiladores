@@ -1040,6 +1040,11 @@ function initRoundsActions() {
     roundsStatusFilter = 'TODOS';
     document.querySelectorAll('[data-round-filter]').forEach(c => c.classList.remove('active-filter'));
     renderScreen7Rounds();
+    const activeRound = store.activeRounds[selectedRoundIndex] || store.activeRounds[0];
+    if (roundsMap && activeRound?.checkpoints?.length) {
+      const bounds = L.latLngBounds(activeRound.checkpoints.map(c => [c.lat || -34.09845, c.lng || -59.02847]));
+      roundsMap.fitBounds(bounds.pad(0.28));
+    }
   });
 
   document.getElementById('btn-advance-round-live')?.addEventListener('click', () => {
@@ -1161,10 +1166,11 @@ function renderScreen7Rounds() {
         }
         saveStore();
         renderScreen7Rounds();
+        refreshRoundsMapMarkers(activeRound);
       }
       if (roundsMap && cp.lat && cp.lng) {
         roundsMap.flyTo([cp.lat, cp.lng], 17, { duration: 0.5 });
-        roundsMarkers[i]?.openPopup();
+        roundsMarkers[i + 1]?.openPopup();
       }
     });
   });
@@ -1175,10 +1181,24 @@ function initOrRefreshRoundsMap() {
   if (!el || typeof L === 'undefined') return;
 
   if (!roundsMap) {
-    roundsMap = L.map('rounds-leaflet-map').setView([-34.09845, -59.02847], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(roundsMap);
+    roundsMap = L.map('rounds-leaflet-map').setView([-34.0982, -59.0286], 16);
+    const streetLayer = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: '© OpenStreetMap · © CARTO'
+      }
+    ).addTo(roundsMap);
+
+    // Fallback automático a Esri Street Map si la red local bloquea CARTO
+    streetLayer.on('tileerror', () => {
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        { attribution: '© Esri StreetMap' }
+      ).addTo(roundsMap);
+    });
+
     refreshRoundsMapMarkers(store.activeRounds[selectedRoundIndex] || store.activeRounds[0]);
   } else {
     roundsMap.invalidateSize();
@@ -1190,22 +1210,40 @@ function refreshRoundsMapMarkers(roundObj) {
   roundsMarkers.forEach(m => roundsMap.removeLayer(m));
   roundsMarkers = [];
 
+  const titleEl = document.getElementById('rounds-map-title');
+  if (titleEl) titleEl.textContent = roundObj.objective || 'Planta Zárate';
+
   const pts = roundObj.checkpoints.map(c => [c.lat || -34.09845, c.lng || -59.02847]);
-  const poly = L.polyline(pts, { color: '#2b7de9', weight: 3, dashArray: '6, 6' }).addTo(roundsMap);
+  const poly = L.polyline(pts, { color: '#2b7de9', weight: 3.5, dashArray: '7, 6' }).addTo(roundsMap);
   roundsMarkers.push(poly);
 
   roundObj.checkpoints.forEach((cp, i) => {
-    const marker = L.circleMarker([cp.lat || -34.09845, cp.lng || -59.02847], {
-      radius: 12,
-      fillColor: cp.done ? '#259c58' : '#475569',
-      color: '#ffffff',
-      weight: 2.5,
-      fillOpacity: 0.95
-    })
+    const iconHtml = `
+      <div style="
+        width:26px; height:26px; border-radius:50%;
+        background:${cp.done ? '#259c58' : '#475569'};
+        border:2.5px solid #ffffff;
+        color:#ffffff; font-weight:800; font-size:12px;
+        display:flex; align-items:center; justify-content:center;
+        box-shadow:0 2px 6px rgba(0,0,0,0.35);
+      ">${cp.done ? '✓' : (i + 1)}</div>
+    `;
+    const divIcon = L.divIcon({
+      className: 'sg-round-pin',
+      html: iconHtml,
+      iconSize: [26, 26],
+      iconAnchor: [13, 13]
+    });
+
+    const marker = L.marker([cp.lat || -34.09845, cp.lng || -59.02847], { icon: divIcon })
       .addTo(roundsMap)
       .bindPopup(`<strong>${cp.name}</strong><br/>Guardia: ${roundObj.guardName}<br/>Estado: ${cp.time} (${cp.gps})`);
     roundsMarkers.push(marker);
   });
+
+  if (pts.length) {
+    roundsMap.fitBounds(L.latLngBounds(pts).pad(0.28));
+  }
 }
 
 // ============================================================================
@@ -1515,9 +1553,21 @@ function updateGeofenceTileLayer() {
       { attribution: '© Esri Satellite' }
     ).addTo(geofenceMap);
   } else {
-    tileLayerInstance = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(geofenceMap);
+    tileLayerInstance = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: '© OpenStreetMap · © CARTO'
+      }
+    ).addTo(geofenceMap);
+
+    tileLayerInstance.on('tileerror', () => {
+      tileLayerInstance = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        { attribution: '© Esri StreetMap' }
+      ).addTo(geofenceMap);
+    });
   }
 }
 
