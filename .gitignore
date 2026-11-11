@@ -1,0 +1,14 @@
+# Gradle & Android Studio build caches
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keep the compiled APK in apk/ tracked in GitHub!
+!apk/
+!apk/*.apk

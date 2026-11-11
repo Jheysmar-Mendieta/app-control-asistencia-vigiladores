@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SG-Guard | Control y Seguridad - Backoffice Web</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- ====================================================================
+         SIDEBAR IZQUIERDO (#0B192C - Idéntico a Bocetos Screen 6..10)
+         ==================================================================== -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-shield">🛡️</div>
+        <div class="brand-text">
+          <h1>SG-Guard</h1>
+          <span>Control y Seguridad</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a class="nav-link" data-target="view-home">
+          <span class="nav-icon">🏠</span>
+          <span>Inicio</span>
+        </a>
+        <a class="nav-link active" data-target="view-review">
+          <span class="nav-icon">☑️</span>
+          <span>Revisión de Asistencias</span>
+        </a>
+        <a class="nav-link" data-target="view-rounds">
+          <span class="nav-icon">📍</span>
+          <span>Rondas y Patrullaje</span>
+        </a>
+        <a class="nav-link" data-target="view-personal">
+          <span class="nav-icon">👥</span>
+          <span>Personal</span>
+        </a>
+        <a class="nav-link" data-target="view-objectives">
+          <span class="nav-icon">🎯</span>
+          <span>Objetivos</span>
+        </a>
+        <a class="nav-link" data-target="view-reports">
+          <span class="nav-icon">📊</span>
+          <span>Reportes</span>
+        </a>
+        <a class="nav-link" data-target="view-config">
+          <span class="nav-icon">⚙️</span>
+          <span>Configuración (Supabase)</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sup-avatar">👤</div>
+        <div class="sup-info">
+          <strong>Supervisor</strong>
+          <span>Planta Zárate</span>
+        </div>
+        <span style="color:#94a3b8;">›</span>
+      </div>
+    </aside>
+
+    <!-- ====================================================================
+         ÁREA PRINCIPAL DE CONTENIDO
+         ==================================================================== -->
+    <div class="main-area">
+      <!-- TOPBAR SUPERIOR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="db-status-pill" id="supabase-status-pill" title="Haz clic para configurar o sincronizar con Supabase PostgreSQL">
+            <span>🗄️</span>
+            <span id="supabase-status-text">Supabase PostgreSQL: Modo Híbrido Local + Cloud</span>
+          </div>
+          <span style="font-size:0.8rem; color:#64748b;" id="live-ntp-clock">🕒 Reloj NTP Securizado: --:--:-- hs</span>
+        </div>
+
+        <div class="topbar-right">
+          <button class="btn-outline" id="btn-sim-apk-checkin" style="padding:5px 12px; font-size:0.78rem;">
+            📱 Simular Fichaje desde APK
+          </button>
+          <div class="notif-bell" id="btn-sync-now" title="Sincronizar con Supabase ahora">
+            🔔
+            <span class="notif-badge" id="pending-tray-badge">3</span>
+          </div>
+          <button class="logout-btn" onclick="alert('Sesión de Supervisor activa en Planta Zárate.')">
+            <span>[→</span>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================================================================
+           VISTA INICIO (RESUMEN EJECUTIVO + APK + SUPABASE)
+           ================================================================== -->
+      <section class="view-container" id="view-home">
+        <div class="section-header-row">
+          <div class="section-title-group">
+            <div class="blue-check-circle">✓</div>
+            <div>
+              <h2>Panel Central SG-Guard (App Android + Backoffice Web)</h2>
+              <p>Contingente de 80 vigiladores distribuidos en 15 objetivos operativos con operación Offline-First.</p>
+            </div>
+          </div>
+          <a href="apk/SG-Guard-App-debug.apk" download class="btn-green" style="text-decoration:none;">
+            📲 Descargar APK Android (SG-Guard)
+          </a>
+        </div>
+
+        <div class="kpi-row-4">
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Contingente Activo</div>
+              <div class="kpi-num">78 / 80</div>
+            </div>
+            <span style="font-size:1.8rem;">🛡️</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Objetivos Cubiertos</div>
+              <div class="kpi-num">15 / 15</div>
+            </div>
+            <span style="font-size:1.8rem;">🎯</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Pendientes Revisión Quíntuple</div>
+              <div class="kpi-num" id="home-kpi-pending">3</div>
+            </div>
+            <span style="font-size:1.8rem;">☑️</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Rondas QR Completadas</div>
+              <div class="kpi-num">14</div>
+            </div>
+            <span style="font-size:1.8rem;">📍</span>
+          </div>
+        </div>
+
+        <div class="objectives-top-grid">
+          <div class="white-panel">
+            <h3>📱 Arquitectura App Móvil Android + Backoffice</h3>
+            <p style="font-size:0.86rem; color:var(--text-body); line-height:1.5;">
+              El proyecto unifica en esta misma carpeta el proyecto nativo de <strong>Android Studio (Kotlin, API 28+)</strong>,
+              la base de datos local encriptada <strong>SQLite Offline-First (AES-256-GCM)</strong> con cola de sincronización
+              idempotente por <code>GUID</code>, el esquema <strong>Supabase PostgreSQL</strong> (<code>supabase/schema.sql</code>)
+              y el <strong>Backoffice Web SG-Guard</strong>.
+            </p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+              <button class="btn-blue" onclick="document.querySelector('[data-target=view-review]').click()">
+                Ir a Bandeja Quíntuple (Screen 6)
+              </button>
+              <button class="btn-outline" onclick="document.querySelector('[data-target=view-rounds]').click()">
+                Ver Rondas QR (Screen 7)
+              </button>
+              <button class="btn-outline" onclick="document.querySelector('[data-target=view-config]').click()">
+                Configurar Supabase PostgreSQL
+              </button>
+            </div>
+          </div>
+
+          <div class="white-panel">
+            <h3>⚡ Últimas Sincronizaciones Recibidas del Móvil</h3>
+            <div id="home-recent-sync-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.84rem;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA (RF-11)
+           ================================================================== -->
+      <section class="view-container active" id="view-review">
+        <!-- Strip Superior de Metadatos (Idéntico a Screen 6.pdf) -->
+        <div class="meta-strip-bar">
+          <div class="meta-strip-items" id="review-meta-strip"></div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button class="btn-outline" id="btn-prev-checkin" style="padding:5px 10px;">◀ Anterior</button>
+            <span id="review-queue-counter" style="font-size:0.82rem; font-weight:700;">1 / 3</span>
+            <button class="btn-outline" id="btn-next-checkin" style="padding:5px 10px;">Siguiente ▶</button>
+          </div>
+        </div>
+
+        <!-- Título de Sección -->
+        <div class="section-header-row">
+          <div class="section-title-group">
+            <div class="blue-check-circle">✓</div>
+            <div>
+              <h2>Bandeja de Revisión Quíntuple de Asistencia</h2>
+              <p>Verificá los 5 registros de la marcación y confirmá la identidad, uniforme, credencial y calzado del personal.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grid Quíntuple (5 Tarjetas Simultáneas - Screen 6.pdf) -->
+        <div class="quintuple-grid" id="quintuple-cards-container"></div>
+
+        <!-- Checklist de Cumplimiento (Screen 6.pdf) -->
+        <div class="checklist-box">
+          <h4>📋 Checklist de Cumplimiento</h4>
+          <div class="checklist-options">
+            <label class="check-label">
+              <input type="checkbox" id="chk-identidad" checked />
+              <span>Identidad</span>
+            </label>
+            <label class="check-label">
+              <input type="checkbox" id="chk-uniforme" checked />
+              <span>Uniforme</span>
+            </label>
+            <label class="check-label">
+              <input type="checkbox" id="chk-credencial" checked />
+              <span>Credencial</span>
+            </label>
+            <label class="check-label">
+              <input type="checkbox" id="chk-calzado" checked />
+              <span>Calzado</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Barra de Acción Inferior Azul Marino (Screen 6.pdf) -->
+        <div class="tray-bottom-bar">
+          <button class="btn-approve-big" id="btn-approve-checkin">
+            <strong>✓ APROBAR</strong>
+            <span>Confirmar asistencia y registro.</span>
+          </button>
+
+          <button class="btn-reject-big" id="btn-reject-checkin">
+            <strong>✕ RECHAZAR</strong>
+            <span>Indicar motivo obligatorio</span>
+          </button>
+
+          <input
+            type="text"
+            class="reject-reason-input"
+            id="input-reject-reason"
+            maxlength="200"
+            placeholder="Motivo de rechazo (ej. Sin calzado de seguridad reglamentario)..."
+          />
+
+          <button class="btn-retake-big" id="btn-retake-photo">
+            <strong>📷 PEDIR FOTO NUEVA</strong>
+            <span>Enviar alerta inmediata al agente.</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL (RF-14)
+           ================================================================== -->
+      <section class="view-container" id="view-rounds">
+        <div class="section-header-row">
+          <div class="section-title-group">
+            <div class="blue-check-circle">✓</div>
+            <div>
+              <h2>Monitoreo de Patrullaje y Rondas en Tiempo Real</h2>
+              <p>Seguimiento en vivo y control de checkpoints QR</p>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <input type="text" class="input-control" id="rounds-search-input" placeholder="🔍 Buscar guardia u objetivo..." />
+          </div>
+        </div>
+
+        <!-- 3 KPIs de Rondas (Screen 7.pdf) -->
+        <div class="kpi-row-3">
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Rondas Completadas</div>
+              <div class="kpi-num">14</div>
+            </div>
+            <div class="blue-check-circle" style="background:#259c58; width:42px; height:42px;">✓</div>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Rondas En Curso</div>
+              <div class="kpi-num">2</div>
+            </div>
+            <span style="font-size:1.8rem; color:#2b7de9;">((•))</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Rondas Incompletas/Alertas</div>
+              <div class="kpi-num">1</div>
+            </div>
+            <span style="font-size:1.8rem; color:#d97706;">⚠️</span>
+          </div>
+        </div>
+
+        <!-- Grid 3 Columnas: Mapa Planta Zárate | Tabla Rondas Activas | Detalle de Ronda (Screen 7.pdf) -->
+        <div class="rounds-grid-3">
+          <div class="white-panel">
+            <h3>Planta Zárate</h3>
+            <div id="rounds-leaflet-map"></div>
+          </div>
+
+          <div class="white-panel">
+            <h3>Estado de Rondas Activas</h3>
+            <table class="sg-table">
+              <thead>
+                <tr>
+                  <th>Guardia</th>
+                  <th>Objetivo</th>
+                  <th>Horario</th>
+                  <th>Progreso</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="active-rounds-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="white-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 id="round-detail-title">Detalle de Ronda - Juan Pérez</h3>
+              <span style="font-size:0.75rem; color:var(--text-muted);">QR Auditado</span>
+            </div>
+            <div class="timeline-list" id="round-detail-timeline"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           SCREEN 8: GESTIÓN DE VIGILADORES Y LEGAJOS (PERSONAL - RF-10)
+           ================================================================== -->
+      <section class="view-container" id="view-personal">
+        <div class="filter-bar">
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <input type="text" class="input-control" id="personal-search" placeholder="🔍 Buscar por nombre, legajo o DNI..." style="min-width:260px;" />
+            <label style="font-size:0.84rem; font-weight:600;">Objetivo:</label>
+            <select class="select-control" id="personal-filter-obj">
+              <option value="TODOS">Todos</option>
+              <option value="Planta Zárate">Planta Zárate</option>
+              <option value="Planta Campana">Planta Campana</option>
+              <option value="Oficina central">Oficina central</option>
+            </select>
+            <label style="font-size:0.84rem; font-weight:600;">Estado:</label>
+            <select class="select-control" id="personal-filter-status">
+              <option value="TODOS">Todos</option>
+              <option value="Activo">Activos</option>
+              <option value="Licencia">Licencia</option>
+            </select>
+          </div>
+          <button class="btn-green" id="btn-new-guard">+ Dar de Alta Vigilador</button>
+        </div>
+
+        <div class="personal-split">
+          <!-- Tabla Izquierda (Screen 8.pdf) -->
+          <div class="white-panel">
+            <div class="section-title-group" style="margin-bottom:6px;">
+              <div class="blue-check-circle">✓</div>
+              <div>
+                <h2>Gestión de Vigiladores y Legajos</h2>
+                <p>Administración de perímetros de control y vigiladores para rondas.</p>
+              </div>
+            </div>
+
+            <table class="sg-table">
+              <thead>
+                <tr>
+                  <th>Foto de Referencia</th>
+                  <th>N° Legajo</th>
+                  <th>Nombre y Apellido</th>
+                  <th>DNI</th>
+                  <th>Objetivo Asignado</th>
+                  <th>Turno Frecuente</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="personal-table-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Formulario Lateral Derecho: Alta / Edición de Vigilador (Screen 8.pdf) -->
+          <div class="white-panel">
+            <h3>Alta / Edición de Vigilador</h3>
+            <div class="form-group">
+              <label>Foto de Legajo Patrón (Requerida)</label>
+              <div class="upload-dropzone" id="guard-photo-dropzone">
+                <div style="font-size:1.6rem; margin-bottom:4px;">📷</div>
+                Arrastrá o subí la foto de referencia oficial para la comparación biométrica facial.
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Nombre y Apellido*</label>
+              <input type="text" class="input-control" id="form-guard-name" placeholder="Ej: Juan Pérez" />
+            </div>
+            <div class="form-group">
+              <label>N° de Legajo*</label>
+              <input type="text" class="input-control" id="form-guard-legajo" placeholder="Ej: 4512" />
+            </div>
+            <div class="form-group">
+              <label>DNI*</label>
+              <input type="text" class="input-control" id="form-guard-dni" placeholder="Ej: 38.291.048" />
+            </div>
+            <div class="form-group">
+              <label>Objetivo*</label>
+              <select class="select-control" id="form-guard-objective">
+                <option value="Planta Zárate">Planta Zárate</option>
+                <option value="Planta Campana">Planta Campana</option>
+                <option value="Oficina central">Oficina central</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Turno*</label>
+              <select class="select-control" id="form-guard-shift">
+                <option value="Nocturno (22:00 a 06:00)">Nocturno (22:00 a 06:00)</option>
+                <option value="Tarde (14:00 a 22:00)">Tarde (14:00 a 22:00)</option>
+                <option value="Mañana (06:00 a 14:00)">Mañana (06:00 a 14:00)</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:10px; margin-top:8px;">
+              <button class="btn-green" id="btn-save-guard">Guardar</button>
+              <button class="btn-outline" id="btn-cancel-guard">Cancelar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           SCREEN 9: GESTIÓN DE OBJETIVOS, GEOCERCAS Y PUNTOS QR (RF-10, RF-14)
+           ================================================================== -->
+      <section class="view-container" id="view-objectives">
+        <div class="section-header-row">
+          <div class="section-title-group">
+            <div class="blue-check-circle">✓</div>
+            <div>
+              <h2>Gestión de Objetivos, Geocercas y Puntos QR</h2>
+              <p>Administración de predios, perímetros de control y checkpoints para rondas.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="objectives-top-grid">
+          <!-- Configuración del Objetivo (Screen 9.pdf) -->
+          <div class="white-panel">
+            <h3>Configuración del Objetivo</h3>
+            <div class="form-group">
+              <label>Nombre del Objetivo</label>
+              <input type="text" class="input-control" id="obj-input-name" value="Planta Zárate" />
+            </div>
+            <div class="form-group">
+              <label>Dirección física</label>
+              <input type="text" class="input-control" id="obj-input-address" value="Ruta Nacional 9, Km 84, Zárate, Buenos Aires" />
+            </div>
+            <div class="form-group">
+              <label>Coordenadas GPS</label>
+              <input type="text" class="input-control" id="obj-input-coords" value="Latitud: -34.09845 / Longitud: -59.02847" />
+            </div>
+            <div class="form-group">
+              <label>Radio de Tolerancia</label>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <input type="number" class="input-control" id="obj-input-radius" value="200" style="width:140px;" />
+                <span style="font-size:0.85rem; color:var(--text-muted);">metros</span>
+                <button class="btn-green" id="btn-save-objective" style="margin-left:auto;">Guardar Cambios</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Geocerca en Mapa Satelital (Screen 9.pdf) -->
+          <div class="white-panel">
+            <h3>Geocerca en Mapa Satelital</h3>
+            <div id="geofence-leaflet-map"></div>
+          </div>
+        </div>
+
+        <!-- Checkpoints y Puntos QR Asociados (Screen 9.pdf) -->
+        <div class="white-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Checkpoints y Puntos QR Asociados</h3>
+            <div style="display:flex; gap:10px;">
+              <button class="btn-blue" id="btn-add-checkpoint">+ Agregar Checkpoint</button>
+              <button class="btn-dark" id="btn-print-qr">🖨️ Imprimir Láminas de Códigos QR</button>
+            </div>
+          </div>
+
+          <table class="sg-table">
+            <thead>
+              <tr>
+                <th>Checkpoint</th>
+                <th>Código QR Estático</th>
+                <th style="text-align:right;">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="checkpoints-table-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           SCREEN 10: REPORTES DE ASISTENCIA Y EXPORTACIÓN (RF-12)
+           ================================================================== -->
+      <section class="view-container" id="view-reports">
+        <div class="section-header-row">
+          <div class="section-title-group">
+            <div class="blue-check-circle">🛡️</div>
+            <div>
+              <h2>Reportes de Asistencia y Exportación</h2>
+              <p>Análisis de presentismo, cumplimiento de horarios y descargas de auditoría</p>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn-green" id="btn-export-xlsx">📗 Exportar a Excel (.xlsx)</button>
+            <button class="btn-outline" id="btn-export-pdf">📄 Descargar Informe PDF</button>
+          </div>
+        </div>
+
+        <!-- Filtros de Reporte (Screen 10.pdf) -->
+        <div class="filter-bar">
+          <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+            <div class="form-group">
+              <label>Selector de Fechas</label>
+              <input type="text" class="input-control" value="📅 01/10/2026 - 23/10/2026" style="min-width:210px;" />
+            </div>
+            <div class="form-group">
+              <label>Objetivo</label>
+              <select class="select-control" id="report-filter-obj" style="min-width:180px;">
+                <option value="TODOS">Todos (Planta Zárate)</option>
+                <option value="Planta Zárate">Planta Zárate</option>
+                <option value="Planta Campana">Planta Campana</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Vigilador</label>
+              <select class="select-control" id="report-filter-guard" style="min-width:180px;">
+                <option value="TODOS">Todos</option>
+                <option value="Juan Pérez">Juan Pérez (4512)</option>
+                <option value="Lucas Gómez">Lucas Gómez (3910)</option>
+                <option value="María Delgado">María Delgado (4892)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 KPIs de Reportes (Screen 10.pdf) -->
+        <div class="kpi-row-4">
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Total Horas Trabajadas</div>
+              <div class="kpi-num">1.240 hs</div>
+            </div>
+            <span style="font-size:1.6rem;">🕒</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Tardanzas</div>
+              <div class="kpi-num" style="color:#d97706;">3</div>
+            </div>
+            <span style="font-size:1.6rem; color:#d97706;">⚠️</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Ausencias</div>
+              <div class="kpi-num" style="color:#b91c1c;">1</div>
+            </div>
+            <span style="font-size:1.6rem; color:#b91c1c;">🔕</span>
+          </div>
+          <div class="kpi-card">
+            <div>
+              <div class="kpi-label">Marcaciones Rechazadas</div>
+              <div class="kpi-num" id="report-kpi-rejected" style="color:#991b1b;">2</div>
+            </div>
+            <span style="font-size:1.6rem; color:#991b1b;">✖️</span>
+          </div>
+        </div>
+
+        <!-- Tabla Historial de Marcaciones y Auditoría (Screen 10.pdf) -->
+        <div class="white-panel">
+          <h3>Historial de Marcaciones y Auditoría</h3>
+          <table class="sg-table">
+            <thead>
+              <tr>
+                <th>Fecha/Hora</th>
+                <th>Vigilador</th>
+                <th>Legajo</th>
+                <th>Objetivo</th>
+                <th>Entrada</th>
+                <th>Salida</th>
+                <th>Estado</th>
+                <th>Observaciones</th>
+              </tr>
+            </thead>
+            <tbody id="reports-table-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           VISTA CONFIGURACIÓN: CONEXIÓN BASE DE DATOS SUPABASE POSTGRESQL
+           ================================================================== -->
+      <section class="view-container" id="view-config">
+        <div class="section-header-row">
+          <div class="section-title-group">
+            <div class="blue-check-circle">🗄️</div>
+            <div>
+              <h2>Conexión Base de Datos Central Supabase (PostgreSQL + REST API)</h2>
+              <p>Vincula en tiempo real este Backoffice Web con el APK instalado en los smartphones Android de los vigiladores.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="objectives-top-grid">
+          <div class="white-panel">
+            <h3>Credenciales de Proyecto Supabase</h3>
+            <div class="form-group">
+              <label>Supabase Project URL</label>
+              <input type="text" class="input-control" id="cfg-supabase-url" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+            </div>
+            <div class="form-group">
+              <label>Supabase Anon Public Key</label>
+              <input type="password" class="input-control" id="cfg-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+            </div>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+              <button class="btn-green" id="btn-save-supabase-cfg">Guardar y Conectar a Supabase</button>
+              <button class="btn-blue" id="btn-push-seed-supabase">Subir Datos Iniciales a Supabase</button>
+            </div>
+            <p id="cfg-supabase-feedback" style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">
+              Ejecutá el archivo <code>supabase/schema.sql</code> en el SQL Editor de tu proyecto Supabase para crear las tablas con idempotencia por GUID.
+            </p>
+          </div>
+
+          <div class="white-panel">
+            <h3>Parámetros Anti-Fraude y Operación Offline (RF-02, RF-04, RF-08)</h3>
+            <p style="font-size:0.85rem; color:var(--text-body); line-height:1.55;">
+              • <strong>Timestamp Securizado (RF-02):</strong> Sincronización vía RPC <code>get_server_ntp_time()</code> + <code>SystemClock.elapsedRealtime()</code> en el APK.<br/>
+              • <strong>Idempotencia en Sincronización (Sección 6):</strong> Columna <code>guid UUID UNIQUE</code> que descarta duplicados ante cortes de red 3G/4G.<br/>
+              • <strong>Compresión Diferenciada (Sección 5):</strong> Rostro y Credencial al 85% JPEG (OCR/Biometría), Torso y Calzado al 60% JPEG.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
