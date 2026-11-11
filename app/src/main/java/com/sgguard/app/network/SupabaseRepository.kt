@@ -26,10 +26,12 @@ object SupabaseRepository {
     private const val PREFS_NAME = "sgguard_supabase_config"
     private const val KEY_URL = "supabase_url"
     private const val KEY_ANON = "supabase_anon_key"
+    private const val DEFAULT_LOCAL_SERVER_URL = "http://192.168.0.116:3000"
 
     fun getSupabaseUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_URL, "") ?: ""
+        val saved = prefs.getString(KEY_URL, "") ?: ""
+        return if (saved.isNotBlank()) saved else DEFAULT_LOCAL_SERVER_URL
     }
 
     fun getSupabaseAnonKey(context: Context): String {

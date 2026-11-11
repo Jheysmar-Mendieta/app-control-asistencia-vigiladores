@@ -243,10 +243,13 @@ function saveStore() {
 
 function getSupabaseConfig() {
   try {
-    return JSON.parse(localStorage.getItem(SUPABASE_CFG_KEY)) || { url: '', key: '' };
-  } catch (_) {
-    return { url: '', key: '' };
-  }
+    const saved = JSON.parse(localStorage.getItem(SUPABASE_CFG_KEY));
+    if (saved && saved.url) return saved;
+  } catch (_) {}
+  const defaultUrl = window.location.protocol.startsWith('http')
+    ? window.location.origin
+    : 'http://192.168.0.116:3000';
+  return { url: defaultUrl, key: '' };
 }
 
 document.addEventListener('DOMContentLoaded', () => {
