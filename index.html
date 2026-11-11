@@ -89,19 +89,19 @@
             <div class="sim-menu-popover" id="sim-menu-popover">
               <button class="sim-option-btn" data-sim-type="ok">
                 <strong>✅ Fichaje Entrada Conforme</strong>
-                <span>Juan Pérez · 4 fotos OK · GPS en rango (14m)</span>
+                <span>Usa tu legajo activo · 4 fotos OK · GPS en rango (14m)</span>
               </button>
               <button class="sim-option-btn" data-sim-type="epp">
                 <strong>⚠️ Alerta EPP (Calzado)</strong>
-                <span>Lucas Gómez · Sin borceguíes reglamentarios</span>
+                <span>Usa tu legajo activo · Sin borceguíes reglamentarios</span>
               </button>
               <button class="sim-option-btn" data-sim-type="gps">
                 <strong>📍 Alerta Fuera de Geocerca (215m)</strong>
-                <span>María Delgado · Fichaje fuera del radio tolerado</span>
+                <span>Usa tu legajo activo · Fichaje fuera del radio tolerado</span>
               </button>
               <button class="sim-option-btn" data-sim-type="offline">
                 <strong>📶 Sincronización Diferida (Subsuelo)</strong>
-                <span>Carlos Ruiz · Lote subido tras recuperar señal 4G</span>
+                <span>Usa tu legajo activo · Lote subido tras recuperar señal 4G</span>
               </button>
               <button class="sim-option-btn" data-sim-type="qr">
                 <strong>🛡️ Escaneo de Punto QR en Ronda</strong>
@@ -113,7 +113,7 @@
           <!-- Campana de Notificaciones con Bandeja Interactiva -->
           <div class="notif-bell" id="btn-notif-bell" title="Ver eventos en tiempo real">
             🔔
-            <span class="notif-badge" id="pending-tray-badge">3</span>
+            <span class="notif-badge" id="pending-tray-badge">0</span>
           </div>
 
           <div class="notif-drawer" id="notif-drawer">
@@ -154,28 +154,28 @@
           <div class="kpi-card" onclick="document.querySelector('[data-target=view-personal]').click()">
             <div>
               <div class="kpi-label">Contingente Activo</div>
-              <div class="kpi-num" id="home-kpi-guards">5</div>
+              <div class="kpi-num" id="home-kpi-guards">0</div>
             </div>
             <span style="font-size:1.8rem;">🛡️</span>
           </div>
           <div class="kpi-card" onclick="document.querySelector('[data-target=view-objectives]').click()">
             <div>
               <div class="kpi-label">Objetivos Configurados</div>
-              <div class="kpi-num">15 / 15</div>
+              <div class="kpi-num">3 / 3</div>
             </div>
             <span style="font-size:1.8rem;">🎯</span>
           </div>
           <div class="kpi-card" onclick="document.querySelector('[data-target=view-review]').click()">
             <div>
               <div class="kpi-label">Pendientes Revisión Quíntuple</div>
-              <div class="kpi-num" id="home-kpi-pending" style="color:#1d63b8;">3</div>
+              <div class="kpi-num" id="home-kpi-pending" style="color:#1d63b8;">0</div>
             </div>
             <span style="font-size:1.8rem;">☑️</span>
           </div>
           <div class="kpi-card" onclick="document.querySelector('[data-target=view-rounds]').click()">
             <div>
               <div class="kpi-label">Rondas QR Completadas</div>
-              <div class="kpi-num" id="home-kpi-rounds" style="color:#259c58;">14</div>
+              <div class="kpi-num" id="home-kpi-rounds" style="color:#259c58;">0</div>
             </div>
             <span style="font-size:1.8rem;">📍</span>
           </div>
@@ -337,21 +337,21 @@
           <div class="kpi-card" data-round-filter="Completada">
             <div>
               <div class="kpi-label">Rondas Completadas</div>
-              <div class="kpi-num" id="rounds-kpi-completed">14</div>
+              <div class="kpi-num" id="rounds-kpi-completed">0</div>
             </div>
             <div class="blue-check-circle" style="background:#259c58; width:42px; height:42px;">✓</div>
           </div>
           <div class="kpi-card" data-round-filter="En Progreso">
             <div>
               <div class="kpi-label">Rondas En Curso</div>
-              <div class="kpi-num" id="rounds-kpi-active">2</div>
+              <div class="kpi-num" id="rounds-kpi-active">0</div>
             </div>
             <span style="font-size:1.8rem; color:#2b7de9;">((•))</span>
           </div>
           <div class="kpi-card" data-round-filter="Alerta: Retraso">
             <div>
               <div class="kpi-label">Rondas Incompletas/Alertas</div>
-              <div class="kpi-num" id="rounds-kpi-alerts">1</div>
+              <div class="kpi-num" id="rounds-kpi-alerts">0</div>
             </div>
             <span style="font-size:1.8rem; color:#d97706;">⚠️</span>
           </div>
@@ -385,7 +385,7 @@
 
           <div class="white-panel">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3 id="round-detail-title">Detalle de Ronda - Juan Pérez</h3>
+              <h3 id="round-detail-title">Detalle de Ronda</h3>
               <span style="font-size:0.72rem; color:var(--primary-blue); font-weight:600;">Clic para marcar/ver</span>
             </div>
             <div class="timeline-list" id="round-detail-timeline"></div>
@@ -414,7 +414,10 @@
               <option value="Licencia">Licencia</option>
             </select>
           </div>
-          <button class="btn-green" id="btn-new-guard">+ Dar de Alta Vigilador</button>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-blue" id="btn-autofill-me" title="Completa el formulario con tus datos para darte de alta en 1 clic">⚡ Cargar Mis Datos (Jheysmar Mendieta)</button>
+            <button class="btn-green" id="btn-new-guard">+ Nuevo Vigilador</button>
+          </div>
         </div>
 
         <div class="personal-split">
@@ -424,7 +427,7 @@
               <div class="blue-check-circle">✓</div>
               <div>
                 <h2>Gestión de Vigiladores y Legajos</h2>
-                <p>Hacé clic en cualquier vigilador de la tabla para editar su legajo, foto patrón o estado en vivo.</p>
+                <p>Agregá tu propio legajo en el panel derecho para iniciar sesión en el APK Android con tus datos reales.</p>
               </div>
             </div>
 
@@ -438,6 +441,7 @@
                   <th>Objetivo Asignado</th>
                   <th>Turno Frecuente</th>
                   <th>Estado</th>
+                  <th>Acción</th>
                 </tr>
               </thead>
               <tbody id="personal-table-tbody"></tbody>
@@ -448,25 +452,29 @@
           <div class="white-panel">
             <h3 id="personal-form-title">Alta / Edición de Vigilador</h3>
             <div class="form-group">
-              <label>Foto de Legajo Patrón (Requerida)</label>
+              <label>Foto de Legajo Patrón (Opcional / Subir desde PC)</label>
               <input type="file" id="guard-photo-file-input" accept="image/*" style="display:none;" />
               <div class="upload-dropzone" id="guard-photo-dropzone">
                 <img id="guard-photo-preview" src="" alt="" style="display:none; width:76px; height:76px; border-radius:8px; object-fit:cover; margin:0 auto 6px auto;" />
                 <div id="guard-dropzone-icon" style="font-size:1.6rem; margin-bottom:4px;">📷</div>
-                <span id="guard-dropzone-text">Arrastrá o hacé clic para subir la foto de referencia oficial para comparación biométrica.</span>
+                <span id="guard-dropzone-text">Arrastrá o hacé clic para subir tu foto de referencia para comparación biométrica.</span>
               </div>
             </div>
             <div class="form-group">
               <label>Nombre y Apellido*</label>
-              <input type="text" class="input-control" id="form-guard-name" placeholder="Ej: Juan Pérez" />
+              <input type="text" class="input-control" id="form-guard-name" placeholder="Ej: Jheysmar Mendieta" />
             </div>
             <div class="form-group">
-              <label>N° de Legajo*</label>
-              <input type="text" class="input-control" id="form-guard-legajo" placeholder="Ej: 4512" />
+              <label>N° de Legajo (para ingresar en el Celular)*</label>
+              <input type="text" class="input-control" id="form-guard-legajo" placeholder="Ej: 1001" />
             </div>
             <div class="form-group">
               <label>DNI*</label>
-              <input type="text" class="input-control" id="form-guard-dni" placeholder="Ej: 38.291.048" />
+              <input type="text" class="input-control" id="form-guard-dni" placeholder="Ej: 42.100.200" />
+            </div>
+            <div class="form-group">
+              <label>Contraseña App Móvil*</label>
+              <input type="text" class="input-control" id="form-guard-password" value="123456" placeholder="Contraseña para el login móvil" />
             </div>
             <div class="form-group">
               <label>Objetivo*</label>
@@ -492,7 +500,7 @@
               </select>
             </div>
             <div style="display:flex; gap:10px; margin-top:8px;">
-              <button class="btn-green" id="btn-save-guard">Guardar</button>
+              <button class="btn-green" id="btn-save-guard">Guardar Vigilador</button>
               <button class="btn-outline" id="btn-cancel-guard">Limpiar</button>
             </div>
           </div>
@@ -627,9 +635,6 @@
               <label>Vigilador</label>
               <select class="select-control" id="report-filter-guard" style="min-width:170px;">
                 <option value="TODOS">Todos</option>
-                <option value="Juan Pérez">Juan Pérez (4512)</option>
-                <option value="Lucas Gómez">Lucas Gómez (3910)</option>
-                <option value="María Delgado">María Delgado (4892)</option>
               </select>
             </div>
             <div class="form-group">
@@ -650,28 +655,28 @@
           <div class="kpi-card" data-report-status="TODOS">
             <div>
               <div class="kpi-label">Total Horas Trabajadas</div>
-              <div class="kpi-num">1.240 hs</div>
+              <div class="kpi-num" id="report-kpi-hours">0 hs</div>
             </div>
             <span style="font-size:1.6rem;">🕒</span>
           </div>
           <div class="kpi-card" data-report-status="Tardanza">
             <div>
               <div class="kpi-label">Tardanzas</div>
-              <div class="kpi-num" id="report-kpi-late" style="color:#d97706;">1</div>
+              <div class="kpi-num" id="report-kpi-late" style="color:#d97706;">0</div>
             </div>
             <span style="font-size:1.6rem; color:#d97706;">⚠️</span>
           </div>
           <div class="kpi-card" data-report-status="Ausente">
             <div>
               <div class="kpi-label">Ausencias</div>
-              <div class="kpi-num" id="report-kpi-absent" style="color:#b91c1c;">1</div>
+              <div class="kpi-num" id="report-kpi-absent" style="color:#b91c1c;">0</div>
             </div>
             <span style="font-size:1.6rem; color:#b91c1c;">🔕</span>
           </div>
           <div class="kpi-card" data-report-status="Rechazado">
             <div>
               <div class="kpi-label">Marcaciones Rechazadas</div>
-              <div class="kpi-num" id="report-kpi-rejected" style="color:#991b1b;">1</div>
+              <div class="kpi-num" id="report-kpi-rejected" style="color:#991b1b;">0</div>
             </div>
             <span style="font-size:1.6rem; color:#991b1b;">✖️</span>
           </div>
@@ -710,7 +715,7 @@
               <p>Vinculación activa en tiempo real entre el Backoffice Web y el APK Android.</p>
             </div>
           </div>
-          <button class="btn-outline" id="btn-reset-demo-store">🔄 Restaurar Datos Demo Iniciales</button>
+          <button class="btn-outline" id="btn-reset-demo-store">🗑️ Vaciar Todos los Datos (Web + Supabase)</button>
         </div>
 
         <div class="objectives-top-grid">

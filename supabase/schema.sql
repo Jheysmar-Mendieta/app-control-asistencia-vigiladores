@@ -144,18 +144,10 @@ BEGIN
   END IF;
 END $$;
 
--- 8. DATOS INICIALES (SEED SEGÚN BOCETOS SCREEN 1..10)
+-- 8. OBJETIVOS Y GEOCERCAS OPERATIVAS (SIN DATOS DE RELLENO DE PERSONAL)
 INSERT INTO public.objectives (id, code, name, address, lat, lng, geofence_radius)
 VALUES
   ('OBJ-001', 'ZAR-01', 'Planta Zárate', 'Ruta Nacional 9, Km 84, Zárate, Buenos Aires', -34.09845, -59.02847, 200),
   ('OBJ-002', 'OFC-02', 'Oficina central', 'Av. Leandro N. Alem 855, Retiro, CABA', -34.59620, -58.37120, 120),
   ('OBJ-003', 'CAM-03', 'Planta Campana', 'Ruta 6 Km 4.5, Campana, Buenos Aires', -34.16850, -58.95920, 180)
 ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO public.guards (legajo, dni, password_hash, full_name, current_objective_id, objective_name, shift, status)
-VALUES
-  ('4512', '38.291.048', '123456', 'Juan Pérez', 'OBJ-001', 'Planta Zárate', 'Nocturno (22:00 a 06:00)', 'Activo'),
-  ('12345', '38.291.048', '123456', 'Juan Pérez', 'OBJ-001', 'Planta Zárate', 'Nocturno (22:00 a 06:00)', 'Activo'),
-  ('3910', '35.109.842', '123456', 'Lucas Gómez', 'OBJ-001', 'Planta Zárate', 'Tarde (14:00 a 22:00)', 'Activo'),
-  ('4892', '40.384.192', '123456', 'María Delgado', 'OBJ-003', 'Planta Campana', 'Mañana (06:00 a 14:00)', 'Licencia')
-ON CONFLICT (legajo) DO NOTHING;

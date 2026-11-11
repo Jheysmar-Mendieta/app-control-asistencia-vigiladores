@@ -3,7 +3,7 @@
  * Mantiene la estética exacta de los Bocetos Screen 6..10 con máxima interactividad.
  */
 
-const STORAGE_KEY = 'SGGUARD_BACKOFFICE_STORE_V2';
+const STORAGE_KEY = 'SGGUARD_BACKOFFICE_CLEAN_V1';
 const SUPABASE_CFG_KEY = 'SGGUARD_SUPABASE_CFG_V1';
 
 const DEFAULT_SUPABASE_URL = 'https://cizfsnatlsxlonjshcts.supabase.co';
@@ -101,118 +101,10 @@ function generateQrSvgMarkup(codeText) {
 
 const INITIAL_STORE = {
   pendingQueueIndex: 0,
-  notifications: [
-    { time: '22:01 hs', text: 'Juan Pérez (4512) envió Check-in desde Planta Zárate', type: 'ok' },
-    { time: '21:50 hs', text: 'Punto QR #3 (Perímetro Este) sincronizado en modo Offline', type: 'info' },
-    { time: '21:30 hs', text: 'Alerta de retraso en ronda de Carlos Ruiz (Planta Zárate)', type: 'warn' }
-  ],
-  pendingCheckins: [
-    {
-      id: 'CHK-4512-01',
-      guid: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
-      legajo: '4512',
-      guardName: 'Juan Pérez',
-      objectiveName: 'Planta Zárate',
-      shift: '22:00 a 06:00',
-      time: '22:01 hs',
-      gpsOk: true,
-      gpsLabel: 'GPS: En rango (OK) ✓',
-      faceMatch: 94,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: true,
-      notes: 'Se recibe puesto sin novedades, luz perimetral sector B dañada.'
-    },
-    {
-      id: 'CHK-3910-02',
-      guid: '4f28e210-91ab-4318-8f19-33aa9820f1a4',
-      legajo: '3910',
-      guardName: 'Lucas Gómez',
-      objectiveName: 'Planta Zárate',
-      shift: '14:00 a 22:00',
-      time: '14:03 hs',
-      gpsOk: false,
-      gpsLabel: 'GPS: Fuera de Radio (215m) ⚠',
-      faceMatch: 91,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: true,
-      notes: 'Acceso principal bloqueado por camión de caudales, fichaje desde portón auxiliar.'
-    },
-    {
-      id: 'CHK-4892-03',
-      guid: '7c8910aa-231f-4cb1-9981-54bb18290312',
-      legajo: '4892',
-      guardName: 'María Delgado',
-      objectiveName: 'Planta Campana',
-      shift: '06:00 a 14:00',
-      time: '06:00 hs (Offline Sync)',
-      gpsOk: true,
-      gpsLabel: 'GPS: En rango (OK) ✓',
-      faceMatch: 96,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: false,
-      notes: 'Sincronizado tras reconexión en subsuelo (Uptime Monotonic Clock RF-02).'
-    }
-  ],
-  activeRounds: [
-    {
-      id: 'RND-01',
-      guardName: 'Juan Pérez',
-      objective: 'Planta Zárate',
-      schedule: '22:00 - 06:00',
-      progress: '4 / 5 puntos',
-      statusLabel: 'En Progreso',
-      statusClass: 'blue',
-      checkpoints: [
-        { name: 'Check 1: Entrada Principal', time: '22:10 hs', gps: 'GPS: OK', lat: -34.0992, lng: -59.0286, done: true, offline: false },
-        { name: 'Check 2: Depósito Norte', time: '22:30 hs', gps: 'GPS: OK', lat: -34.0987, lng: -59.0298, done: true, offline: false },
-        { name: 'Check 3: Perímetro Este', time: '22:50 hs', gps: 'GPS: OK', lat: -34.0978, lng: -59.0294, done: true, offline: true },
-        { name: 'Check 4: Sala de Máquinas', time: '23:15 hs', gps: 'GPS: OK', lat: -34.0981, lng: -59.0273, done: true, offline: false },
-        { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false, offline: false }
-      ]
-    },
-    {
-      id: 'RND-02',
-      guardName: 'Lucas Gómez',
-      objective: 'Planta Zárate',
-      schedule: '18:00 - 02:00',
-      progress: '5 / 5 puntos',
-      statusLabel: 'Completada',
-      statusClass: 'green',
-      checkpoints: [
-        { name: 'Check 1: Entrada Principal', time: '18:12 hs', gps: 'GPS: OK', lat: -34.0992, lng: -59.0286, done: true, offline: false },
-        { name: 'Check 2: Depósito Norte', time: '18:29 hs', gps: 'GPS: OK', lat: -34.0987, lng: -59.0298, done: true, offline: false },
-        { name: 'Check 3: Perímetro Este', time: '18:48 hs', gps: 'GPS: OK', lat: -34.0978, lng: -59.0294, done: true, offline: false },
-        { name: 'Check 4: Sala de Máquinas', time: '19:05 hs', gps: 'GPS: OK', lat: -34.0981, lng: -59.0273, done: true, offline: false },
-        { name: 'Check 5: Portón Trasero', time: '19:22 hs', gps: 'GPS: OK', lat: -34.0971, lng: -59.0285, done: true, offline: false }
-      ]
-    },
-    {
-      id: 'RND-03',
-      guardName: 'Carlos Ruiz',
-      objective: 'Planta Zárate',
-      schedule: '22:00 - 06:00',
-      progress: '1 / 5 puntos',
-      statusLabel: 'Alerta: Retraso',
-      statusClass: 'red',
-      checkpoints: [
-        { name: 'Check 1: Entrada Principal', time: '22:15 hs', gps: 'GPS: OK', lat: -34.0992, lng: -59.0286, done: true, offline: false },
-        { name: 'Check 2: Depósito Norte', time: 'Sin escaneo (+45m)', gps: '--', lat: -34.0987, lng: -59.0298, done: false, offline: false },
-        { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', lat: -34.0978, lng: -59.0294, done: false, offline: false },
-        { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', lat: -34.0981, lng: -59.0273, done: false, offline: false },
-        { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false, offline: false }
-      ]
-    }
-  ],
-  guards: [
-    { legajo: '4512', fullName: 'Juan Pérez', dni: '38.291.048', objective: 'Planta Zárate', shift: 'Nocturno (22:00 a 06:00)', status: 'Activo', customPhoto: '' },
-    { legajo: '3910', fullName: 'Lucas Gómez', dni: '35.109.842', objective: 'Planta Zárate', shift: 'Tarde (14:00 a 22:00)', status: 'Activo', customPhoto: '' },
-    { legajo: '4892', fullName: 'María Delgado', dni: '40.384.192', objective: 'Planta Campana', shift: 'Mañana (06:00 a 14:00)', status: 'Licencia', customPhoto: '' },
-    { legajo: '4901', fullName: 'Carlos Ruiz', dni: '36.412.900', objective: 'Planta Zárate', shift: 'Nocturno (22:00 a 06:00)', status: 'Activo', customPhoto: '' },
-    { legajo: '5120', fullName: 'Sofía González', dni: '39.104.511', objective: 'Oficina central', shift: 'Mañana (06:00 a 14:00)', status: 'Activo', customPhoto: '' }
-  ],
+  notifications: [],
+  pendingCheckins: [],
+  activeRounds: [],
+  guards: [],
   objectivesCatalog: {
     'OBJ-001': {
       id: 'OBJ-001',
@@ -257,13 +149,7 @@ const INITIAL_STORE = {
     }
   },
   selectedObjectiveId: 'OBJ-001',
-  reportsHistory: [
-    { date: '23 Oct 2026', guardName: 'Juan Pérez', legajo: '4512', objective: 'Planta Zárate', checkIn: '22:01 hs', checkOut: '--', status: 'Aprobado', statusClass: 'green', notes: 'Marcación validada con éxito' },
-    { date: '22 Oct 2026', guardName: 'Juan Pérez', legajo: '4512', objective: 'Planta Zárate', checkIn: '22:05 hs', checkOut: '06:00 hs', status: 'Aprobado', statusClass: 'green', notes: 'Fichada regular' },
-    { date: '21 Oct 2026', guardName: 'Lucas Gómez', legajo: '3910', objective: 'Planta Zárate', checkIn: '14:15 hs', checkOut: '22:02 hs', status: 'Tardanza', statusClass: 'amber', notes: 'Llegada 15 min tarde' },
-    { date: '20 Oct 2026', guardName: 'Juan Pérez', legajo: '4512', objective: 'Planta Zárate', checkIn: '22:15 hs', checkOut: '--', status: 'Rechazado', statusClass: 'red', notes: 'Foto de credencial ilegible' },
-    { date: '19 Oct 2026', guardName: 'María Delgado', legajo: '4892', objective: 'Planta Zárate', checkIn: '--', checkOut: '--', status: 'Ausente', statusClass: 'coral', notes: 'Licencia médica cargada' }
-  ]
+  reportsHistory: []
 };
 
 let store = loadStore();
@@ -283,6 +169,9 @@ let realtimeChannel = null;
 
 function loadStore() {
   try {
+    // Limpiar almacenes antiguos que tenían datos de relleno (Juan Pérez, etc.)
+    localStorage.removeItem('SGGUARD_BACKOFFICE_STORE_V1');
+    localStorage.removeItem('SGGUARD_BACKOFFICE_STORE_V2');
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
@@ -291,6 +180,34 @@ function loadStore() {
   } catch (_) {}
   localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STORE));
   return JSON.parse(JSON.stringify(INITIAL_STORE));
+}
+
+function ensureRoundForGuard(guardObj) {
+  if (!guardObj || !guardObj.fullName) return;
+  const exists = store.activeRounds.find(r => r.legajo === guardObj.legajo || r.guardName === guardObj.fullName);
+  if (exists) {
+    exists.guardName = guardObj.fullName;
+    exists.objective = guardObj.objective || 'Planta Zárate';
+    exists.schedule = (guardObj.shift || '22:00 a 06:00').replace(/.*\((.*)\).*/, '$1');
+    return;
+  }
+  store.activeRounds.unshift({
+    id: 'RND-' + guardObj.legajo,
+    legajo: guardObj.legajo,
+    guardName: guardObj.fullName,
+    objective: guardObj.objective || 'Planta Zárate',
+    schedule: (guardObj.shift || '22:00 a 06:00').replace(/.*\((.*)\).*/, '$1'),
+    progress: '0 / 5 puntos',
+    statusLabel: 'En Progreso',
+    statusClass: 'blue',
+    checkpoints: [
+      { name: 'Check 1: Entrada Principal', time: 'Pendiente', gps: '--', lat: -34.0992, lng: -59.0286, done: false, offline: false },
+      { name: 'Check 2: Depósito Norte', time: 'Pendiente', gps: '--', lat: -34.0987, lng: -59.0298, done: false, offline: false },
+      { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', lat: -34.0978, lng: -59.0294, done: false, offline: false },
+      { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', lat: -34.0981, lng: -59.0273, done: false, offline: false },
+      { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false, offline: false }
+    ]
+  });
 }
 
 function saveStore() {
@@ -484,81 +401,51 @@ function initTopbarMenus() {
 function triggerSimulatedScenario(scenario) {
   const nowStr = new Date().toTimeString().slice(0, 5) + ' hs';
 
+  if (store.guards.length === 0) {
+    document.querySelector('[data-target="view-personal"]')?.click();
+    showLiveToast('👤 Primero date de alta con tus propios datos en Personal (Screen 8).', '#1d4ed8');
+    return;
+  }
+
+  const activeGuard = store.guards[0];
+  ensureRoundForGuard(activeGuard);
+
   if (scenario === 'qr') {
     document.querySelector('[data-target="view-rounds"]')?.click();
     setTimeout(() => advanceNextPatrolCheckpoint(), 250);
     return;
   }
 
-  let newItem;
+  const baseShift = (activeGuard.shift || '22:00 a 06:00').replace(/.*\((.*)\).*/, '$1');
+  let newItem = {
+    id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
+    guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
+    legajo: activeGuard.legajo,
+    guardName: activeGuard.fullName,
+    objectiveName: activeGuard.objective || 'Planta Zárate',
+    shift: baseShift,
+    time: nowStr,
+    gpsOk: true,
+    gpsLabel: 'GPS: En rango (OK) ✓',
+    faceMatch: 96,
+    torsoOk: true,
+    badgeOcrOk: true,
+    bootsOk: true,
+    photoRef: activeGuard.customPhoto || '',
+    notes: 'Fichaje de entrada con 4 fotos capturadas en vivo desde el APK Android.'
+  };
+
   if (scenario === 'epp') {
-    newItem = {
-      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
-      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
-      legajo: '3910',
-      guardName: 'Lucas Gómez',
-      objectiveName: 'Planta Zárate',
-      shift: '14:00 a 22:00',
-      time: nowStr,
-      gpsOk: true,
-      gpsLabel: 'GPS: En rango (OK) ✓',
-      faceMatch: 93,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: false,
-      notes: 'Alerta precalificación IA: Calzado deportivo detectado en lugar de borceguíes reglamentarios.'
-    };
+    newItem.bootsOk = false;
+    newItem.notes = 'Alerta precalificación IA: Calzado deportivo detectado en lugar de borceguíes reglamentarios.';
   } else if (scenario === 'gps') {
-    newItem = {
-      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
-      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
-      legajo: '4892',
-      guardName: 'María Delgado',
-      objectiveName: 'Planta Campana',
-      shift: '06:00 a 14:00',
-      time: nowStr,
-      gpsOk: false,
-      gpsLabel: 'GPS: Fuera de Radio (215m) ⚠',
-      faceMatch: 96,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: true,
-      notes: 'Fichaje realizado a 215m del radio asignado por corte en calle de ingreso.'
-    };
+    newItem.gpsOk = false;
+    newItem.gpsLabel = 'GPS: Fuera de Radio (215m) ⚠';
+    newItem.notes = 'Fichaje realizado a 215m del radio asignado por corte en calle de ingreso.';
   } else if (scenario === 'offline') {
-    newItem = {
-      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
-      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
-      legajo: '4901',
-      guardName: 'Carlos Ruiz',
-      objectiveName: 'Planta Zárate',
-      shift: '22:00 a 06:00',
-      time: nowStr + ' (Offline Sync)',
-      gpsOk: true,
-      gpsLabel: 'GPS: Bajo Techo / Subsuelo ✓',
-      faceMatch: 92,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: true,
-      notes: 'Almacenado en SQLite encriptado en subsuelo y subido al detectar señal 4G (Monotonic Clock).'
-    };
-  } else {
-    newItem = {
-      id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
-      guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
-      legajo: '4512',
-      guardName: 'Juan Pérez',
-      objectiveName: 'Planta Zárate',
-      shift: '22:00 a 06:00',
-      time: nowStr,
-      gpsOk: true,
-      gpsLabel: 'GPS: En rango (OK) ✓',
-      faceMatch: 95,
-      torsoOk: true,
-      badgeOcrOk: true,
-      bootsOk: true,
-      notes: 'Fichaje de entrada con 4 fotos capturadas en vivo desde el APK Android.'
-    };
+    newItem.time = nowStr + ' (Offline Sync)';
+    newItem.gpsLabel = 'GPS: Bajo Techo / Subsuelo ✓';
+    newItem.notes = 'Almacenado en SQLite encriptado en subsuelo y subido al detectar señal 4G (Monotonic Clock).';
   }
 
   store.pendingCheckins.unshift(newItem);
@@ -590,6 +477,7 @@ function triggerSimulatedScenario(scenario) {
         timestamp_ntp: new Date().toISOString().slice(0, 19).replace('T', ' '),
         within_geofence: newItem.gpsOk,
         boots_compliance: newItem.bootsOk,
+        photo_ref: newItem.photoRef || '',
         notes: newItem.notes,
         review_status: 'PENDIENTE'
       })
@@ -601,6 +489,10 @@ function renderNotifDrawer() {
   const list = document.getElementById('notif-drawer-list');
   if (!list) return;
   const items = store.notifications || [];
+  if (items.length === 0) {
+    list.innerHTML = `<div style="padding:10px; color:#64748b; text-align:center;">Sin notificaciones recientes.</div>`;
+    return;
+  }
   list.innerHTML = items.map(n => `
     <div style="padding:7px 9px; background:#f8fafc; border-radius:6px; border-left:3px solid ${n.type === 'warn' ? '#eab308' : '#22a06b'};">
       <div style="font-weight:600; color:#0f172a;">${n.text}</div>
@@ -625,6 +517,14 @@ function renderHomeSyncList() {
   const container = document.getElementById('home-recent-sync-list');
   if (!container) return;
   const recent = store.reportsHistory.slice(0, 5);
+  if (recent.length === 0) {
+    container.innerHTML = `
+      <div style="padding:16px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1; color:#64748b; text-align:center;">
+        Aún no hay marcaciones registradas. Primero date de alta en <strong>Personal (Screen 8)</strong> y luego inicia sesión en el <strong>APK Android</strong> con tu Legajo y Contraseña.
+      </div>
+    `;
+    return;
+  }
   container.innerHTML = recent.map(r => `
     <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
       <div>
@@ -1099,14 +999,39 @@ function renderScreen7Rounds() {
   const search = (document.getElementById('rounds-search-input')?.value || '').toLowerCase();
   if (!tbody || !timeline) return;
 
+  const compCount = store.activeRounds.filter(r => r.statusLabel === 'Completada').length;
+  const actCount = store.activeRounds.filter(r => r.statusLabel === 'En Progreso').length;
+  const alertCount = store.activeRounds.filter(r => r.statusLabel.includes('Alerta')).length;
+  const elComp = document.getElementById('rounds-kpi-completed');
+  const elAct = document.getElementById('rounds-kpi-active');
+  const elAlt = document.getElementById('rounds-kpi-alerts');
+  const elHomeR = document.getElementById('home-kpi-rounds');
+  if (elComp) elComp.textContent = compCount;
+  if (elAct) elAct.textContent = actCount;
+  if (elAlt) elAlt.textContent = alertCount;
+  if (elHomeR) elHomeR.textContent = compCount;
+
   const filtered = store.activeRounds.filter(r => {
     const matchText = r.guardName.toLowerCase().includes(search) || r.objective.toLowerCase().includes(search);
     const matchStatus = roundsStatusFilter === 'TODOS' || r.statusLabel === roundsStatusFilter;
     return matchText && matchStatus;
   });
 
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" style="text-align:center; padding:24px; color:#64748b;">
+          No hay rondas activas. Date de alta en <strong>Personal (Screen 8)</strong> para habilitar tu ronda QR.
+        </td>
+      </tr>
+    `;
+    if (detailTitle) detailTitle.textContent = 'Detalle de Ronda (Sin guardia activo)';
+    timeline.innerHTML = `<div style="color:#64748b; font-size:0.82rem; padding:12px 0;">Registrate en Personal para iniciar el seguimiento de los 5 puntos QR.</div>`;
+    return;
+  }
+
   tbody.innerHTML = filtered.map((r, idx) => {
-    const doneNum = parseInt(r.progress.split('/')[0], 10) || 1;
+    const doneNum = parseInt(r.progress.split('/')[0], 10) || 0;
     const pct = Math.min(100, Math.round((doneNum / 5) * 100));
     return `
       <tr class="${idx === selectedRoundIndex ? 'selected-row' : ''}" data-round-idx="${idx}">
@@ -1124,7 +1049,7 @@ function renderScreen7Rounds() {
     `;
   }).join('');
 
-  tbody.querySelectorAll('tr').forEach(tr => {
+  tbody.querySelectorAll('tr[data-round-idx]').forEach(tr => {
     tr.addEventListener('click', () => {
       selectedRoundIndex = parseInt(tr.getAttribute('data-round-idx') || '0', 10);
       renderScreen7Rounds();
@@ -1178,6 +1103,18 @@ function initOrRefreshRoundsMap() {
   const el = document.getElementById('rounds-leaflet-map');
   if (!el || typeof L === 'undefined') return;
 
+  const fallbackRound = {
+    guardName: 'Sin asignar',
+    objective: 'Planta Zárate',
+    checkpoints: [
+      { name: 'Check 1: Entrada Principal', time: 'Pendiente', gps: '--', lat: -34.0992, lng: -59.0286, done: false },
+      { name: 'Check 2: Depósito Norte', time: 'Pendiente', gps: '--', lat: -34.0987, lng: -59.0298, done: false },
+      { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', lat: -34.0978, lng: -59.0294, done: false },
+      { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', lat: -34.0981, lng: -59.0273, done: false },
+      { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false }
+    ]
+  };
+
   if (!roundsMap) {
     roundsMap = L.map('rounds-leaflet-map').setView([-34.0982, -59.0286], 16);
     L.tileLayer(
@@ -1188,9 +1125,10 @@ function initOrRefreshRoundsMap() {
       }
     ).addTo(roundsMap);
 
-    refreshRoundsMapMarkers(store.activeRounds[selectedRoundIndex] || store.activeRounds[0]);
+    refreshRoundsMapMarkers(store.activeRounds[selectedRoundIndex] || store.activeRounds[0] || fallbackRound);
   } else {
     roundsMap.invalidateSize();
+    refreshRoundsMapMarkers(store.activeRounds[selectedRoundIndex] || store.activeRounds[0] || fallbackRound);
   }
 }
 
@@ -1249,6 +1187,17 @@ function renderScreen8Personal() {
     return matchText && matchObj && matchSt;
   });
 
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding:32px; color:#64748b;">
+          No hay datos de relleno. Haz clic en <strong>"⚡ Cargar Mis Datos (Jheysmar Mendieta)"</strong> arriba a la derecha o completa el formulario lateral para agregarte y probar con tus propios datos.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
   tbody.innerHTML = filtered.map(g => `
     <tr class="${g.legajo === selectedGuardLegajo ? 'selected-row' : ''}" data-guard-legajo="${g.legajo}">
       <td><img class="guard-thumb" src="${g.customPhoto || createEvidenceSvgDataUri('ref', g.fullName, g.legajo)}" alt="${g.fullName}" /></td>
@@ -1260,11 +1209,15 @@ function renderScreen8Personal() {
       <td>
         <span class="status-pill ${g.status === 'Activo' ? 'green' : 'amber'}">${g.status}</span>
       </td>
+      <td>
+        <button class="action-icon-btn del" data-del-guard="${g.legajo}" title="Eliminar vigilador">🗑</button>
+      </td>
     </tr>
   `).join('');
 
   tbody.querySelectorAll('[data-guard-legajo]').forEach(tr => {
-    tr.addEventListener('click', () => {
+    tr.addEventListener('click', e => {
+      if (e.target.closest('[data-del-guard]')) return;
       const leg = tr.getAttribute('data-guard-legajo');
       const g = store.guards.find(x => x.legajo === leg);
       if (!g) return;
@@ -1273,6 +1226,8 @@ function renderScreen8Personal() {
       document.getElementById('form-guard-name').value = g.fullName;
       document.getElementById('form-guard-legajo').value = g.legajo;
       document.getElementById('form-guard-dni').value = g.dni;
+      const pwdEl = document.getElementById('form-guard-password');
+      if (pwdEl) pwdEl.value = g.password || '123456';
       document.getElementById('form-guard-objective').value = g.objective;
       document.getElementById('form-guard-shift').value = g.shift;
       document.getElementById('form-guard-status').value = g.status;
@@ -1280,6 +1235,19 @@ function renderScreen8Personal() {
       uploadedGuardPhotoDataUri = g.customPhoto || createEvidenceSvgDataUri('ref', g.fullName, g.legajo);
       showGuardPhotoPreview(uploadedGuardPhotoDataUri);
       renderScreen8Personal();
+    });
+  });
+
+  tbody.querySelectorAll('[data-del-guard]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const leg = btn.getAttribute('data-del-guard');
+      store.guards = store.guards.filter(g => g.legajo !== leg);
+      store.activeRounds = store.activeRounds.filter(r => r.legajo !== leg);
+      deleteGuardFromSupabase(leg);
+      saveStore();
+      renderAll();
+      showLiveToast(`🗑️ Legajo #${leg} eliminado de la Web y de Supabase.`, '#b91c1c');
     });
   });
 }
@@ -1316,6 +1284,23 @@ function initPersonalActions() {
     reader.readAsDataURL(file);
   });
 
+  document.getElementById('btn-autofill-me')?.addEventListener('click', () => {
+    document.getElementById('personal-form-title').textContent = 'Alta de Mi Legajo (Jheysmar Mendieta)';
+    document.getElementById('form-guard-name').value = 'Jheysmar Mendieta';
+    document.getElementById('form-guard-legajo').value = '1001';
+    document.getElementById('form-guard-dni').value = '42.100.200';
+    const pwdEl = document.getElementById('form-guard-password');
+    if (pwdEl) pwdEl.value = '123456';
+    document.getElementById('form-guard-objective').value = 'Planta Zárate';
+    document.getElementById('form-guard-shift').value = 'Nocturno (22:00 a 06:00)';
+    document.getElementById('form-guard-status').value = 'Activo';
+    if (!uploadedGuardPhotoDataUri) {
+      uploadedGuardPhotoDataUri = createEvidenceSvgDataUri('ref', 'Jheysmar Mendieta', '1001');
+      showGuardPhotoPreview(uploadedGuardPhotoDataUri);
+    }
+    showLiveToast('⚡ Tus datos fueron pre-cargados. Puedes editarlos o subir tu foto y pulsar "Guardar Vigilador".', '#1d4ed8');
+  });
+
   document.getElementById('btn-new-guard')?.addEventListener('click', () => {
     clearGuardForm();
     document.getElementById('form-guard-name')?.focus();
@@ -1325,6 +1310,7 @@ function initPersonalActions() {
     const fullName = document.getElementById('form-guard-name')?.value.trim();
     const legajo = document.getElementById('form-guard-legajo')?.value.trim();
     const dni = document.getElementById('form-guard-dni')?.value.trim();
+    const password = document.getElementById('form-guard-password')?.value.trim() || '123456';
     const objective = document.getElementById('form-guard-objective')?.value || 'Planta Zárate';
     const shift = document.getElementById('form-guard-shift')?.value || 'Nocturno (22:00 a 06:00)';
     const status = document.getElementById('form-guard-status')?.value || 'Activo';
@@ -1339,6 +1325,7 @@ function initPersonalActions() {
       legajo,
       fullName,
       dni,
+      password,
       objective,
       shift,
       status,
@@ -1351,10 +1338,11 @@ function initPersonalActions() {
       store.guards.unshift(guardObj);
     }
 
+    ensureRoundForGuard(guardObj);
     pushGuardToSupabase(guardObj);
     saveStore();
     renderAll();
-    showLiveToast(`✅ Vigilador ${fullName} (Legajo #${legajo}) guardado en vivo.`, '#15803d');
+    showLiveToast(`✅ ${fullName} (Legajo #${legajo}) guardado en Web y en Supabase PostgreSQL. Ya puedes iniciar sesión en el APK con Legajo ${legajo} y contraseña ${password}.`, '#15803d');
   });
 
   document.getElementById('btn-cancel-guard')?.addEventListener('click', clearGuardForm);
@@ -1368,6 +1356,8 @@ function clearGuardForm() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  const pwdEl = document.getElementById('form-guard-password');
+  if (pwdEl) pwdEl.value = '123456';
   const preview = document.getElementById('guard-photo-preview');
   const icon = document.getElementById('guard-dropzone-icon');
   if (preview) preview.style.display = 'none';
@@ -1585,6 +1575,17 @@ function renderScreen10Reports() {
   const tbody = document.getElementById('reports-table-tbody');
   if (!tbody) return;
 
+  // Poblar dinámicamente el selector de vigiladores desde store.guards
+  const guardSelect = document.getElementById('report-filter-guard');
+  if (guardSelect) {
+    const currentVal = guardSelect.value || 'TODOS';
+    guardSelect.innerHTML = `<option value="TODOS">Todos</option>` +
+      store.guards.map(g => `<option value="${g.fullName}">${g.fullName} (${g.legajo})</option>`).join('');
+    if ([...guardSelect.options].some(o => o.value === currentVal)) {
+      guardSelect.value = currentVal;
+    }
+  }
+
   const objF = document.getElementById('report-filter-obj')?.value || 'TODOS';
   const guardF = document.getElementById('report-filter-guard')?.value || 'TODOS';
   const statusF = document.getElementById('report-filter-status')?.value || 'TODOS';
@@ -1596,46 +1597,59 @@ function renderScreen10Reports() {
     return okObj && okG && okSt;
   });
 
-  tbody.innerHTML = rows.map((r, idx) => `
-    <tr data-report-idx="${idx}">
-      <td>${r.date}</td>
-      <td><strong>${r.guardName}</strong></td>
-      <td>${r.legajo}</td>
-      <td>${r.objective}</td>
-      <td>${r.checkIn}</td>
-      <td>${r.checkOut}</td>
-      <td><span class="status-pill ${r.statusClass}">${r.status}</span></td>
-      <td>${r.notes}</td>
-    </tr>
-  `).join('');
+  if (rows.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding:28px; color:#64748b;">
+          No hay marcaciones auditadas todavía. Cuando apruebes o rechaces tus fichajes en la <strong>Bandeja Quíntuple (Screen 6)</strong>, aparecerán aquí.
+        </td>
+      </tr>
+    `;
+  } else {
+    tbody.innerHTML = rows.map((r, idx) => `
+      <tr data-report-idx="${idx}">
+        <td>${r.date}</td>
+        <td><strong>${r.guardName}</strong></td>
+        <td>${r.legajo}</td>
+        <td>${r.objective}</td>
+        <td>${r.checkIn}</td>
+        <td>${r.checkOut}</td>
+        <td><span class="status-pill ${r.statusClass}">${r.status}</span></td>
+        <td>${r.notes}</td>
+      </tr>
+    `).join('');
 
-  tbody.querySelectorAll('[data-report-idx]').forEach(tr => {
-    tr.addEventListener('click', () => {
-      const r = rows[parseInt(tr.getAttribute('data-report-idx'), 10)];
-      if (!r) return;
-      openModal(
-        `📄 Acta de Auditoría — ${r.guardName} (Legajo #${r.legajo})`,
-        `
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.86rem;">
-            <div><strong>Fecha:</strong> ${r.date}</div>
-            <div><strong>Objetivo:</strong> ${r.objective}</div>
-            <div><strong>Hora Entrada (NTP):</strong> ${r.checkIn}</div>
-            <div><strong>Hora Salida (NTP):</strong> ${r.checkOut}</div>
-            <div><strong>Dictamen:</strong> <span class="status-pill ${r.statusClass}">${r.status}</span></div>
-            <div><strong>Observaciones:</strong> ${r.notes}</div>
-          </div>
-        `
-      );
+    tbody.querySelectorAll('[data-report-idx]').forEach(tr => {
+      tr.addEventListener('click', () => {
+        const r = rows[parseInt(tr.getAttribute('data-report-idx'), 10)];
+        if (!r) return;
+        openModal(
+          `📄 Acta de Auditoría — ${r.guardName} (Legajo #${r.legajo})`,
+          `
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.86rem;">
+              <div><strong>Fecha:</strong> ${r.date}</div>
+              <div><strong>Objetivo:</strong> ${r.objective}</div>
+              <div><strong>Hora Entrada (NTP):</strong> ${r.checkIn}</div>
+              <div><strong>Hora Salida (NTP):</strong> ${r.checkOut}</div>
+              <div><strong>Dictamen:</strong> <span class="status-pill ${r.statusClass}">${r.status}</span></div>
+              <div><strong>Observaciones:</strong> ${r.notes}</div>
+            </div>
+          `
+        );
+      });
     });
-  });
+  }
 
+  const approvedCount = store.reportsHistory.filter(r => r.status === 'Aprobado').length;
   const lateCount = store.reportsHistory.filter(r => r.status === 'Tardanza').length;
   const absentCount = store.reportsHistory.filter(r => r.status === 'Ausente').length;
   const rejectedCount = store.reportsHistory.filter(r => r.status === 'Rechazado').length;
 
+  const hrsEl = document.getElementById('report-kpi-hours');
   const lateEl = document.getElementById('report-kpi-late');
   const absEl = document.getElementById('report-kpi-absent');
   const rejEl = document.getElementById('report-kpi-rejected');
+  if (hrsEl) hrsEl.textContent = `${approvedCount * 8} hs`;
   if (lateEl) lateEl.textContent = lateCount;
   if (absEl) absEl.textContent = absentCount;
   if (rejEl) rejEl.textContent = rejectedCount;
@@ -1659,6 +1673,14 @@ function initReportsActions() {
 
   // Caso Borde Sección 6: Batería Agotada en el Momento de Salida
   document.getElementById('btn-manual-exit-modal')?.addEventListener('click', () => {
+    if (store.guards.length === 0) {
+      showLiveToast('⚠️ Primero date de alta en Personal (Screen 8).', '#d97706');
+      return;
+    }
+    const guardOptions = store.guards.map(g =>
+      `<option value="${g.legajo}|${g.fullName}|${g.objective}">${g.fullName} (Legajo ${g.legajo}) - ${g.objective}</option>`
+    ).join('');
+
     openModal(
       '⚡ Registrar Salida Manual / Excepcional (Sección 6: Batería Agotada)',
       `
@@ -1666,9 +1688,7 @@ function initReportsActions() {
         <div class="form-group">
           <label>Vigilador</label>
           <select class="select-control" id="manual-exit-guard">
-            <option value="4512|Juan Pérez|Planta Zárate">Juan Pérez (Legajo 4512) - Planta Zárate</option>
-            <option value="3910|Lucas Gómez|Planta Zárate">Lucas Gómez (Legajo 3910) - Planta Zárate</option>
-            <option value="4892|María Delgado|Planta Campana">María Delgado (Legajo 4892) - Planta Campana</option>
+            ${guardOptions}
           </select>
         </div>
         <div class="form-group">
@@ -1684,11 +1704,11 @@ function initReportsActions() {
       const reason = document.getElementById('manual-exit-reason')?.value.trim() || 'Salida excepcional';
       const nowTime = new Date().toTimeString().slice(0, 5) + ' hs';
       store.reportsHistory.unshift({
-        date: '23 Oct 2026',
-        guardName: val[1] || 'Juan Pérez',
-        legajo: val[0] || '4512',
+        date: new Date().toLocaleDateString('es-AR'),
+        guardName: val[1] || 'Vigilador',
+        legajo: val[0] || '1001',
         objective: val[2] || 'Planta Zárate',
-        checkIn: '22:01 hs',
+        checkIn: '22:00 hs',
         checkOut: nowTime,
         status: 'Aprobado',
         statusClass: 'green',
@@ -1757,11 +1777,18 @@ function initSupabaseConfigActions() {
     pullFromSupabase(url, key, true);
   });
 
-  document.getElementById('btn-reset-demo-store')?.addEventListener('click', () => {
+  document.getElementById('btn-reset-demo-store')?.addEventListener('click', async () => {
     localStorage.removeItem(STORAGE_KEY);
     store = loadStore();
     renderAll();
-    showLiveToast('🔄 Datos iniciales de demostración restaurados.', '#1d4ed8');
+    const { url, key } = getSupabaseConfig();
+    if (url && key) {
+      const headers = { apikey: key, Authorization: `Bearer ${key}` };
+      await fetch(`${url}/rest/v1/checkins?id=neq.__NONE__`, { method: 'DELETE', headers }).catch(() => {});
+      await fetch(`${url}/rest/v1/patrol_scans?id=neq.__NONE__`, { method: 'DELETE', headers }).catch(() => {});
+      await fetch(`${url}/rest/v1/guards?legajo=neq.__NONE__`, { method: 'DELETE', headers }).catch(() => {});
+    }
+    showLiveToast('🗑️ Todos los registros en Web y Supabase fueron vaciados.', '#1d4ed8');
   });
 }
 
@@ -1817,21 +1844,23 @@ function ingestCheckinRowFromPhone(row, showNotification = false) {
   const exists = store.pendingCheckins.some(c => c.guid === row.guid);
   if (exists) return false;
 
+  const matchingGuard = store.guards.find(g => g.legajo === row.legajo);
+
   store.pendingCheckins.unshift({
     id: row.id || ('CHK-' + Date.now()),
     guid: row.guid,
-    legajo: row.legajo || '12345',
-    guardName: row.guard_name || 'Juan Pérez',
+    legajo: row.legajo || '1001',
+    guardName: row.guard_name || (matchingGuard ? matchingGuard.fullName : 'Vigilador'),
     objectiveName: row.objective_name || 'Planta Zárate',
-    shift: row.shift || '22:00 a 06:00',
+    shift: row.shift || (matchingGuard ? matchingGuard.shift : '22:00 a 06:00'),
     time: ((row.timestamp_ntp || '').split(' ')[1] || new Date().toTimeString().slice(0, 5)) + ' hs',
     gpsOk: row.within_geofence !== false,
     gpsLabel: row.within_geofence !== false ? 'GPS: En rango (OK) ✓' : 'GPS: Fuera de Radio ⚠',
-    faceMatch: row.face_match_score || 94,
+    faceMatch: row.face_match_score || 96,
     torsoOk: true,
     badgeOcrOk: true,
     bootsOk: row.boots_compliance !== false,
-    photoRef: row.photo_ref || '',
+    photoRef: row.photo_ref || (matchingGuard ? matchingGuard.customPhoto : ''),
     photoFace: row.photo_face || '',
     photoTorso: row.photo_torso || '',
     photoBadge: row.photo_badge || '',
@@ -1849,12 +1878,22 @@ function ingestCheckinRowFromPhone(row, showNotification = false) {
 
 function ingestPatrolScanRowFromPhone(row, showNotification = false) {
   if (!row || !row.checkpoint_name) return false;
-  const targetRound = store.activeRounds[0];
+  if (row.legajo || row.guard_name) {
+    ensureRoundForGuard({
+      legajo: row.legajo || '1001',
+      fullName: row.guard_name || 'Vigilador',
+      objective: 'Planta Zárate',
+      shift: '22:00 a 06:00'
+    });
+  }
+  const targetRound = store.activeRounds.find(r => r.legajo === row.legajo || r.guardName === row.guard_name) || store.activeRounds[0];
   if (!targetRound) return false;
   const scanTime = ((row.scanned_at || '').split(' ')[1] || new Date().toTimeString().slice(0, 5)) + ' hs';
   const matchCp = targetRound.checkpoints.find(c =>
-    c.name.toLowerCase().includes(row.checkpoint_name.toLowerCase())
-  );
+    c.name.toLowerCase().includes(row.checkpoint_name.toLowerCase()) ||
+    row.checkpoint_name.toLowerCase().includes(c.name.split(':')[1]?.trim()?.toLowerCase() || '__')
+  ) || targetRound.checkpoints.find(c => !c.done);
+
   if (matchCp && !matchCp.done) {
     matchCp.done = true;
     matchCp.time = scanTime;
@@ -1867,6 +1906,7 @@ function ingestPatrolScanRowFromPhone(row, showNotification = false) {
     }
     saveStore();
     renderAll();
+    refreshRoundsMapMarkers(targetRound);
     if (showNotification) {
       showLiveToast(`📍 Punto QR escaneado en vivo desde el celular: ${row.checkpoint_name} (${scanTime})`, '#1d4ed8');
     }
@@ -1878,6 +1918,38 @@ function ingestPatrolScanRowFromPhone(row, showNotification = false) {
 async function pullFromSupabase(url, key, notifyUser = false) {
   try {
     const headers = key ? { apikey: key, Authorization: `Bearer ${key}` } : {};
+
+    // 1. Sincronizar legajos dados de alta en la tabla guards
+    const resGuards = await fetch(`${url}/rest/v1/guards?select=*&order=created_at.desc`, { headers });
+    if (resGuards.ok) {
+      const guardsRows = await resGuards.json();
+      let guardsChanged = false;
+      guardsRows.forEach(gr => {
+        if (!gr.legajo) return;
+        const existing = store.guards.find(x => x.legajo === gr.legajo);
+        if (!existing) {
+          const gObj = {
+            legajo: gr.legajo,
+            fullName: gr.full_name || 'Vigilador',
+            dni: gr.dni || '',
+            password: gr.password_hash || '123456',
+            objective: gr.objective_name || 'Planta Zárate',
+            shift: gr.shift || 'Nocturno (22:00 a 06:00)',
+            status: gr.status || 'Activo',
+            customPhoto: gr.photo_ref || ''
+          };
+          store.guards.push(gObj);
+          ensureRoundForGuard(gObj);
+          guardsChanged = true;
+        }
+      });
+      if (guardsChanged) {
+        saveStore();
+        renderAll();
+      }
+    }
+
+    // 2. Sincronizar fichajes de entrada/salida desde el APK
     const res = await fetch(`${url}/rest/v1/checkins?select=*&order=created_at.desc&limit=20`, { headers });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
@@ -1889,6 +1961,7 @@ async function pullFromSupabase(url, key, notifyUser = false) {
       }
     });
 
+    // 3. Sincronizar escaneos QR de rondas desde el APK
     const resPatrol = await fetch(`${url}/rest/v1/patrol_scans?select=*&order=created_at.desc&limit=20`, { headers });
     if (resPatrol.ok) {
       const patrolData = await resPatrol.json();
@@ -1898,7 +1971,7 @@ async function pullFromSupabase(url, key, notifyUser = false) {
     }
 
     if (notifyUser) {
-      showLiveToast(`✅ Sincronizado con Supabase PostgreSQL (${data.length} registros verificados, ${added} nuevos)`, '#15803d');
+      showLiveToast(`✅ Sincronizado con Supabase PostgreSQL (${data.length} fichajes verificados, ${added} nuevos)`, '#15803d');
     }
   } catch (err) {
     if (notifyUser) {
@@ -1941,11 +2014,27 @@ async function pushGuardToSupabase(guardObj) {
       body: JSON.stringify({
         legajo: guardObj.legajo,
         dni: guardObj.dni,
+        password_hash: guardObj.password || '123456',
         full_name: guardObj.fullName,
+        photo_ref: guardObj.customPhoto || '',
         objective_name: guardObj.objective,
         shift: guardObj.shift,
         status: guardObj.status
       })
+    });
+  } catch (_) {}
+}
+
+async function deleteGuardFromSupabase(legajo) {
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key || !legajo) return;
+  try {
+    await fetch(`${url}/rest/v1/guards?legajo=eq.${encodeURIComponent(legajo)}`, {
+      method: 'DELETE',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`
+      }
     });
   } catch (_) {}
 }

@@ -261,8 +261,8 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val idInput = EditText(this).apply {
-            hint = "Ej: 12345 o 4512"
-            setText("12345")
+            hint = "Ingresa el Legajo o DNI que creaste en la Web"
+            setText("")
             setHintTextColor(Color.parseColor("#94A3B8"))
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -295,7 +295,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val passInput = EditText(this).apply {
-            hint = "•••••••"
+            hint = "Contraseña registrada en la Web (ej: 123456)"
             setText("123456")
             setHintTextColor(Color.parseColor("#94A3B8"))
             setTextColor(Color.WHITE)
@@ -327,7 +327,14 @@ class MainActivity : AppCompatActivity() {
         passCard.addView(eyeBtn)
         container.addView(passCard)
 
-        // Botón Azul: Iniciar sesión -> (Screen 1.pdf)
+        val loginBtnText = TextView(this).apply {
+            text = "Iniciar sesión      →"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+
+        // Botón Azul: Iniciar sesión -> (Screen 1.pdf - Autentica contra tabla `guards` en Supabase)
         val loginBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -340,40 +347,37 @@ class MainActivity : AppCompatActivity() {
                 val empId = idInput.text.toString().trim()
                 val pwd = passInput.text.toString().trim()
                 if (empId.isEmpty() || pwd.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "Ingresa tu ID de empleado y contraseña", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Ingresa tu Legajo/DNI y contraseña creados en la Web", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                val guardName = when (empId) {
-                    "3910" -> "Lucas Gómez"
-                    "4892" -> "María Delgado"
-                    else -> "Juan Pérez"
+                isEnabled = false
+                loginBtnText.text = "Verificando en Supabase..."
+                SupabaseRepository.authenticateGuardAsync(this@MainActivity, empId, pwd) { session, errorMessage ->
+                    runOnUiThread {
+                        isEnabled = true
+                        loginBtnText.text = "Iniciar sesión      →"
+                        if (session != null) {
+                            db.saveSession(session)
+                            activeSession = session
+                            val objs = db.getAllObjectives()
+                            selectedObjective = objs.find { it.id == session.assignedObjectiveId } ?: objs.firstOrNull()
+                            if (selectedObjective != null) {
+                                currentLat = selectedObjective!!.lat + 0.00008
+                                currentLng = selectedObjective!!.lng + 0.00008
+                                recalculateGeofenceDistance()
+                            }
+                            Toast.makeText(this@MainActivity, "¡Bienvenido, ${session.fullName}!", Toast.LENGTH_SHORT).show()
+                            navigateTo(ScreenState.SCREEN_2_HOME)
+                        } else {
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("Acceso no encontrado")
+                                .setMessage(errorMessage ?: "Verifica tu Legajo en la Web.")
+                                .setPositiveButton("Entendido", null)
+                                .show()
+                        }
+                    }
                 }
-                val session = GuardSession(
-                    legajo = empId,
-                    dni = "38.291.048",
-                    fullName = guardName,
-                    assignedObjectiveId = "OBJ-001",
-                    assignedObjectiveName = "Planta Zárate",
-                    shift = "Nocturno (22:00 a 06:00)",
-                    encryptedToken = "JWT_OFFLINE_${UUID.randomUUID()}"
-                )
-                db.saveSession(session)
-                activeSession = session
-                val objs = db.getAllObjectives()
-                selectedObjective = objs.firstOrNull()
-                if (selectedObjective != null) {
-                    currentLat = selectedObjective!!.lat + 0.00008
-                    currentLng = selectedObjective!!.lng + 0.00008
-                    recalculateGeofenceDistance()
-                }
-                navigateTo(ScreenState.SCREEN_2_HOME)
             }
-        }
-        val loginBtnText = TextView(this).apply {
-            text = "Iniciar sesión      →"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         loginBtn.addView(loginBtnText)
         container.addView(loginBtn)

@@ -74,7 +74,7 @@ class GuardOfflineDatabase(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "sgguard_encrypted_offline.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -189,13 +189,13 @@ class GuardOfflineDatabase(context: Context) :
             db.insert("objectives_local", null, cv)
         }
 
-        // 5 Puntos de Control QR exactos de Screen 5.pdf (3/5 completados inicialmente)
+        // 5 Puntos de Control QR exactos de Screen 5.pdf (0/5 al iniciar sin datos de relleno)
         val checkpoints = listOf(
-            PatrolCheckpointItem("CP-01", "QR-ZAR-01", "Entrada principal", true, "09:20", -34.09840, -59.02840, "", "SYNCED"),
-            PatrolCheckpointItem("CP-02", "QR-ZAR-02", "Oficina de seguridad", true, "09:32", -34.09850, -59.02855, "", "SYNCED"),
-            PatrolCheckpointItem("CP-03", "QR-ZAR-03", "Patio interno", true, "09:48", -34.09860, -59.02830, "", "SYNCED"),
-            PatrolCheckpointItem("CP-04", "QR-ZAR-04", "Depósito", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
-            PatrolCheckpointItem("CP-05", "QR-ZAR-05", "Estacionamiento", false, "", 0.0, 0.0, "", "PENDING_SYNC")
+            PatrolCheckpointItem("CP-01", "QR-ZAR-01", "Entrada principal", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-02", "QR-ZAR-02", "Depósito Norte", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-03", "QR-ZAR-03", "Perímetro Este", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-04", "QR-ZAR-04", "Sala de Máquinas", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-05", "QR-ZAR-05", "Portón Trasero", false, "", 0.0, 0.0, "", "PENDING_SYNC")
         )
         checkpoints.forEach { cp ->
             val cv = ContentValues().apply {
@@ -210,171 +210,6 @@ class GuardOfflineDatabase(context: Context) :
                 put("sync_status", cp.syncStatus)
             }
             db.insert("patrol_checkpoints", null, cv)
-        }
-
-        // Registros iniciales de Historial exactos de Screen 3.pdf + 2 pendientes de sincronizar (Screen 2.pdf)
-        val now = System.currentTimeMillis()
-        val seedHistory = listOf(
-            HistoryRecord(
-                id = "CHK-101",
-                guid = UUID.randomUUID().toString(),
-                category = "ASISTENCIA",
-                title = "Check-in",
-                subtitle = "Oficina central",
-                timestampDisplay = "23/10/2026 · 08:15",
-                timestampIso = "2026-10-23 08:15:00",
-                legajo = "12345",
-                guardName = "Juan Pérez",
-                objectiveId = "OBJ-001",
-                objectiveName = "Planta Zárate",
-                gpsLat = -34.09845,
-                gpsLng = -59.02847,
-                distanceMeters = 12.0,
-                withinGeofence = true,
-                mockGpsDetected = false,
-                isUnscheduledCoverage = false,
-                notes = "Ingreso en puesto sin novedades.",
-                photoFacePath = "",
-                photoTorsoPath = "",
-                photoBadgePath = "",
-                photoBootsPath = "",
-                syncStatus = "SYNCED",
-                reviewStatus = "Approved"
-            ),
-            HistoryRecord(
-                id = "PAT-102",
-                guid = UUID.randomUUID().toString(),
-                category = "PATRULLAJE",
-                title = "Patrullaje",
-                subtitle = "Punto: Entrada principal",
-                timestampDisplay = "23/10/2026 · 09:20",
-                timestampIso = "2026-10-23 09:20:00",
-                legajo = "12345",
-                guardName = "Juan Pérez",
-                objectiveId = "OBJ-001",
-                objectiveName = "Planta Zárate",
-                gpsLat = -34.09845,
-                gpsLng = -59.02847,
-                distanceMeters = 8.5,
-                withinGeofence = true,
-                mockGpsDetected = false,
-                isUnscheduledCoverage = false,
-                notes = "QR Entrada principal verificado.",
-                photoFacePath = "",
-                photoTorsoPath = "",
-                photoBadgePath = "",
-                photoBootsPath = "",
-                syncStatus = "SYNCED",
-                reviewStatus = "Approved"
-            ),
-            HistoryRecord(
-                id = "CHK-103",
-                guid = UUID.randomUUID().toString(),
-                category = "ASISTENCIA",
-                title = "Check-out",
-                subtitle = "Oficina central",
-                timestampDisplay = "23/10/2026 · 17:45",
-                timestampIso = "2026-10-23 17:45:00",
-                legajo = "12345",
-                guardName = "Juan Pérez",
-                objectiveId = "OBJ-001",
-                objectiveName = "Planta Zárate",
-                gpsLat = -34.09845,
-                gpsLng = -59.02847,
-                distanceMeters = 15.0,
-                withinGeofence = true,
-                mockGpsDetected = false,
-                isUnscheduledCoverage = false,
-                notes = "Marcación realizada en subsuelo sin señal (cola offline).",
-                photoFacePath = "",
-                photoTorsoPath = "",
-                photoBadgePath = "",
-                photoBootsPath = "",
-                syncStatus = "PENDING_SYNC",
-                reviewStatus = "Pending sync"
-            ),
-            HistoryRecord(
-                id = "PAT-104",
-                guid = UUID.randomUUID().toString(),
-                category = "PATRULLAJE",
-                title = "Patrullaje",
-                subtitle = "Punto: Depósito",
-                timestampDisplay = "22/10/2026 · 19:10",
-                timestampIso = "2026-10-22 19:10:00",
-                legajo = "12345",
-                guardName = "Juan Pérez",
-                objectiveId = "OBJ-001",
-                objectiveName = "Planta Zárate",
-                gpsLat = -34.09845,
-                gpsLng = -59.02847,
-                distanceMeters = 240.0,
-                withinGeofence = false,
-                mockGpsDetected = false,
-                isUnscheduledCoverage = false,
-                notes = "Foto de evidencia borrosa en sector depósito.",
-                photoFacePath = "",
-                photoTorsoPath = "",
-                photoBadgePath = "",
-                photoBootsPath = "",
-                syncStatus = "SYNCED",
-                reviewStatus = "Rejected"
-            ),
-            HistoryRecord(
-                id = "CHK-105",
-                guid = UUID.randomUUID().toString(),
-                category = "ASISTENCIA",
-                title = "Check-in",
-                subtitle = "Planta Zárate (Offline)",
-                timestampDisplay = "22/10/2026 · 22:01",
-                timestampIso = "2026-10-22 22:01:00",
-                legajo = "4512",
-                guardName = "Juan Pérez",
-                objectiveId = "OBJ-001",
-                objectiveName = "Planta Zárate",
-                gpsLat = -34.09845,
-                gpsLng = -59.02847,
-                distanceMeters = 14.0,
-                withinGeofence = true,
-                mockGpsDetected = false,
-                isUnscheduledCoverage = false,
-                notes = "Se recibe puesto sin novedades, luz perimetral sector B dañada.",
-                photoFacePath = "",
-                photoTorsoPath = "",
-                photoBadgePath = "",
-                photoBootsPath = "",
-                syncStatus = "PENDING_SYNC",
-                reviewStatus = "Pending sync"
-            ),
-            HistoryRecord(
-                id = "PAT-106",
-                guid = UUID.randomUUID().toString(),
-                category = "PATRULLAJE",
-                title = "Patrullaje",
-                subtitle = "Punto: Patio interno",
-                timestampDisplay = "21/10/2026 · 09:03",
-                timestampIso = "2026-10-21 09:03:00",
-                legajo = "12345",
-                guardName = "Juan Pérez",
-                objectiveId = "OBJ-001",
-                objectiveName = "Planta Zárate",
-                gpsLat = -34.09845,
-                gpsLng = -59.02847,
-                distanceMeters = 10.0,
-                withinGeofence = true,
-                mockGpsDetected = false,
-                isUnscheduledCoverage = false,
-                notes = "Ronda conforme.",
-                photoFacePath = "",
-                photoTorsoPath = "",
-                photoBadgePath = "",
-                photoBootsPath = "",
-                syncStatus = "SYNCED",
-                reviewStatus = "Approved"
-            )
-        )
-
-        seedHistory.forEachIndexed { idx, rec ->
-            insertHistoryInternal(db, rec, now - idx * 3600_000L)
         }
     }
 

@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Base64
 import com.sgguard.app.data.GuardOfflineDatabase
+import com.sgguard.app.data.GuardSession
 import com.sgguard.app.data.HistoryRecord
 import com.sgguard.app.security.CryptoManager
 import org.json.JSONArray
@@ -16,6 +17,7 @@ import java.io.File
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 
 /**
  * Conector REST oficial con Supabase (PostgreSQL + Realtime) con soporte Offline-First,
@@ -60,6 +62,89 @@ object SupabaseRepository {
         val net = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(net) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /**
+     * RF-01: Autentica al vigilador contra la tabla `guards` de Supabase PostgreSQL
+     * (donde el usuario se da de alta desde el Backoffice Web en Screen 8: Personal).
+     */
+    fun authenticateGuardAsync(
+        context: Context,
+        empIdOrDni: String,
+        password: String,
+        onResult: (session: GuardSession?, errorMessage: String?) -> Unit
+    ) {
+        Thread {
+            if (!isNetworkAvailable(context)) {
+                onResult(null, "Necesitas conexión a internet para el primer inicio de sesión con tus datos de la Web.")
+                return@Thread
+            }
+            try {
+                val baseUrl = getSupabaseUrl(context)
+                val anonKey = getSupabaseAnonKey(context)
+                val endpoint = "$baseUrl/rest/v1/guards?select=*"
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                    if (anonKey.isNotBlank()) {
+                        setRequestProperty("apikey", anonKey)
+                        setRequestProperty("Authorization", "Bearer $anonKey")
+                    }
+                }
+                val code = conn.responseCode
+                if (code in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val arr = JSONArray(body)
+                    val cleanInput = empIdOrDni.trim().replace(".", "")
+                    var matchedObj: JSONObject? = null
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.getJSONObject(i)
+                        val leg = obj.optString("legajo", "").trim()
+                        val dni = obj.optString("dni", "").trim().replace(".", "")
+                        if (leg.equals(empIdOrDni.trim(), ignoreCase = true) || (cleanInput.isNotEmpty() && dni.equals(cleanInput, ignoreCase = true))) {
+                            matchedObj = obj
+                            break
+                        }
+                    }
+                    conn.disconnect()
+
+                    if (matchedObj == null) {
+                        onResult(null, "No se encontró el Legajo/DNI '$empIdOrDni'. Primero date de alta en la Web (Personal - Screen 8) y pulsa Guardar Vigilador.")
+                        return@Thread
+                    }
+
+                    val expectedPwd = matchedObj.optString("password_hash", "123456").ifBlank { "123456" }
+                    if (password.trim() != expectedPwd) {
+                        onResult(null, "Contraseña incorrecta para el legajo ${matchedObj.optString("legajo")}.")
+                        return@Thread
+                    }
+
+                    val objName = matchedObj.optString("objective_name", "Planta Zárate").ifBlank { "Planta Zárate" }
+                    val objId = when {
+                        objName.contains("Oficina", ignoreCase = true) -> "OBJ-002"
+                        objName.contains("Campana", ignoreCase = true) -> "OBJ-003"
+                        else -> "OBJ-001"
+                    }
+
+                    val session = GuardSession(
+                        legajo = matchedObj.optString("legajo", empIdOrDni.trim()),
+                        dni = matchedObj.optString("dni", ""),
+                        fullName = matchedObj.optString("full_name", "Vigilador"),
+                        assignedObjectiveId = objId,
+                        assignedObjectiveName = objName,
+                        shift = matchedObj.optString("shift", "Nocturno (22:00 a 06:00)"),
+                        encryptedToken = "JWT_OFFLINE_${UUID.randomUUID()}"
+                    )
+                    onResult(session, null)
+                } else {
+                    conn.disconnect()
+                    onResult(null, "Error HTTP $code al consultar la tabla 'guards' en Supabase.")
+                }
+            } catch (e: Exception) {
+                onResult(null, "Error de red al verificar tus datos en Supabase: ${e.message}")
+            }
+        }.start()
     }
 
     /**
