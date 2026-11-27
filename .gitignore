@@ -1,5 +1,5 @@
-# Gradle & Android Studio build caches
 .gradle/
+.kotlin/
 build/
 app/build/
 .idea/
@@ -9,7 +9,8 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# Keep the compiled APK in apk/ tracked in GitHub!
 !apk/
 !apk/*.apk
 
+server.config.local.json
+supabase/realtime_store.json
