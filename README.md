@@ -5,8 +5,8 @@ Sistema de control de asistencia y patrullaje para vigiladores. Incluye una app 
 ## Estructura
 
 - `android/`: proyecto Android Studio en Kotlin (login, check-in con 4 fotos, check-out, lector QR, historial y soporte offline con SQLite).
-- `web/`: panel web de supervisión (`index.html`, `login.html`, `css/`, `js/` y servidor `server.js`).
-- `apk/`: instalador `SG-Guard-App-debug.apk` listo para instalar en Android 9+.
+- `web/`: panel web separado en `html/`, `css/`, `js/` y servidor `server.js`.
+- `apk/`: instalador `SG-Guard-App-debug.apk` listo para Android 9+.
 - `supabase/`: script SQL (`schema.sql`) y migraciones.
 - `docs/`: documentación y bocetos.
 

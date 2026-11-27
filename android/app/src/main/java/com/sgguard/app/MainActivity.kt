@@ -42,7 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var db: GuardOfflineDatabase
     private lateinit var rootContainer: FrameLayout
 
-    // Estado de sesión y geolocalización en vivo (RF-01, RF-07)
+    // Estado de sesión y geolocalización en vivo
     private var activeSession: GuardSession? = null
     private var selectedObjective: ObjectiveTarget? = null
     private var isUnscheduledCoverage: Boolean = false
@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
     private var currentScreen: ScreenState = ScreenState.SCREEN_1_LOGIN
     private var historyFilter: String = "TODOS" // TODOS, ASISTENCIA, PATRULLAJE
 
-    // Flujo de Cámara Guiada (RF-03: 4 fotos Entrada / 1 foto Salida)
+    // Flujo de Cámara Guiada
     private var isCheckInFlow: Boolean = true
     private var currentCameraStep: Int = 1 // 1..4 para Entrada, 1..1 para Salida
     private val capturedPhotoPaths = mutableMapOf<Int, String>()
@@ -94,7 +94,7 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(rootContainer)
 
-        // RF-01: Persistencia de sesión encriptada para operación offline sin re-login
+        // Persistencia de sesión encriptada para operación offline sin re-login
         activeSession = db.getActiveSession()
         if (activeSession != null) {
             selectedObjective = objectives.find { it.id == activeSession?.assignedObjectiveId } ?: objectives.firstOrNull()
@@ -108,10 +108,7 @@ class MainActivity : AppCompatActivity() {
         registerAutoBackgroundSyncOnReconnect()
     }
 
-    /**
-     * RF-08: Sincronización automática en segundo plano en cuanto el dispositivo recupere
-     * conectividad de datos móviles o Wi-Fi, más alerta inmediata si el supervisor pidió repetir foto (RF-11).
-     */
+    // Sincronización automática en segundo plano en cuanto el dispositivo
     private fun registerAutoBackgroundSyncOnReconnect() {
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
@@ -127,7 +124,7 @@ class MainActivity : AppCompatActivity() {
                             onComplete = { syncedCount, msg ->
                                 if (syncedCount > 0) {
                                     runOnUiThread {
-                                        Toast.makeText(this@MainActivity, "🔄 Auto-Sync RF-08: $msg", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(this@MainActivity, "🔄 Sincronizado: $msg", Toast.LENGTH_SHORT).show()
                                         if (currentScreen == ScreenState.SCREEN_2_HOME || currentScreen == ScreenState.SCREEN_3_HISTORY) {
                                             navigateTo(currentScreen)
                                         }
@@ -144,7 +141,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSupervisorRetakeAlert(notice: String) {
         AlertDialog.Builder(this)
-            .setTitle("📷 Alerta de Supervisión (RF-11)")
+            .setTitle("📷 Alerta de Supervisión")
             .setMessage("$notice\n\n¿Deseas abrir la cámara en vivo ahora para repetir la fotografía observada?")
             .setPositiveButton("Tomar Foto Nueva") { _, _ ->
                 isCheckInFlow = true
@@ -376,9 +373,7 @@ class MainActivity : AppCompatActivity() {
             .isAppearanceLightStatusBars = !lightIcons
     }
 
-    // =========================================================================
-    // SCREEN 1: LOGIN (Boceto Screen 1.pdf - RF-01)
-    // =========================================================================
+    // Login
     private fun buildScreen1Login(): View {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -391,7 +386,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(28), dp(48), dp(28), dp(32))
         }
 
-        // Escudo Superior (Screen 1.pdf)
+        // Escudo Superior
         val shieldBox = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply {
                 bottomMargin = dp(24)
@@ -426,7 +421,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(subtitleTv)
 
-        // Tarjeta Input 1: ID de empleado / Legajo (Screen 1.pdf)
+        // Tarjeta Input 1: ID de empleado / Legajo
         val idCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundedDrawable("#1E3352", dp(16))
@@ -455,7 +450,7 @@ class MainActivity : AppCompatActivity() {
         idCard.addView(idInput)
         container.addView(idCard)
 
-        // Tarjeta Input 2: Contraseña con botón de visibilidad (Screen 1.pdf)
+        // Tarjeta Input 2: Contraseña con botón de visibilidad
         val passCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -515,7 +510,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
-        // Botón Azul: Iniciar sesión -> (Screen 1.pdf - Autentica contra tabla `guards` en Supabase)
+        // Botón Azul: Iniciar sesión ->
         val loginBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -559,7 +554,7 @@ class MainActivity : AppCompatActivity() {
         loginBtn.addView(loginBtnText)
         container.addView(loginBtn)
 
-        // Pie de página: Seguridad · Control · Confianza (Screen 1.pdf)
+        // Pie de página: Seguridad · Control · Confianza
         val footerTv = TextView(this).apply {
             text = "Seguridad   ·   Control   ·   Confianza"
             setTextColor(Color.parseColor("#94A3B8"))
@@ -573,9 +568,7 @@ class MainActivity : AppCompatActivity() {
         return scroll
     }
 
-    // =========================================================================
     // SCAFFOLD CON BARRA DE NAVEGACIÓN INFERIOR (Inicio | Historial | Perfil)
-    // =========================================================================
     private fun buildMainScaffold(contentView: View, activeTab: Int): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -599,7 +592,7 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(divider)
 
-        // Barra inferior (Screen 2.pdf & Screen 3.pdf)
+        // Barra inferior
         val bottomNav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.WHITE)
@@ -646,9 +639,7 @@ class MainActivity : AppCompatActivity() {
         return root
     }
 
-    // =========================================================================
-    // SCREEN 2: INICIO / HOME DEL VIGILADOR (Boceto Screen 2.pdf)
-    // =========================================================================
+    // Inicio / home del vigilador
     private fun buildScreen2Home(): View {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -669,7 +660,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(dateTv)
 
-        // 2. Perfil del Vigilador: Avatar + "Hola, Juan Pérez" + "Empleado #12345" (Screen 2.pdf)
+        // 2. Perfil del Vigilador: Avatar + "Hola, Juan Pérez" + "Empleado #12345"
         val profileRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -712,7 +703,7 @@ class MainActivity : AppCompatActivity() {
         profileRow.addView(greetingCol)
         container.addView(profileRow)
 
-        // 3. Tarjeta de Geolocalización y Geofencing Informativo (RF-07 - Screen 2.pdf)
+        // 3. Tarjeta de Geolocalización y Geofencing Informativo
         recalculateGeofenceDistance()
         val gpsBgColor = when {
             !hasLocationFix -> "#64748B"
@@ -749,7 +740,7 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
-        // 4. Tarjeta de Cola de Sincronización Offline-First (RF-08 - Screen 2.pdf)
+        // 4. Tarjeta de Cola de Sincronización Offline-First
         val pendingCount = db.getPendingSyncCount()
         container.addView(
             buildActionCard(
@@ -778,7 +769,7 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
-        // 5. Tarjeta Azul: Check-in / Registrar entrada (4 fotos obligatorias - Screen 2.pdf)
+        // 5. Tarjeta Azul: Check-in / Registrar entrada
         container.addView(
             buildActionCard(
                 bgColorHex = "#0D6EFD",
@@ -796,7 +787,7 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
-        // 6. Tarjeta Azul Oscuro: Check-out / Registrar salida (1 foto obligatoria - Screen 2.pdf)
+        // 6. Tarjeta Azul Oscuro: Check-out / Registrar salida
         container.addView(
             buildActionCard(
                 bgColorHex = "#1E45B8",
@@ -814,7 +805,7 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
-        // 7. Tarjeta Verde: Iniciar patrullaje / Escanear puntos de control (Screen 2.pdf)
+        // 7. Tarjeta Verde: Iniciar patrullaje / Escanear puntos de control
         container.addView(
             buildActionCard(
                 bgColorHex = "#159947",
@@ -901,9 +892,7 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    // =========================================================================
-    // SCREEN 3: HISTORIAL DE MARCACIONES EN EL MÓVIL (Boceto Screen 3.pdf - RF-09)
-    // =========================================================================
+    // Historial de marcaciones en el móvil
     private fun buildScreen3History(): View {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -932,7 +921,7 @@ class MainActivity : AppCompatActivity() {
         headerRow.addView(titleTv)
         container.addView(headerRow)
 
-        // Chips de Filtro: Todos | Asistencia | Patrullaje (Screen 3.pdf)
+        // Chips de Filtro: Todos | Asistencia | Patrullaje
         val filterRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -965,7 +954,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(filterRow)
 
-        // Listado de Registros (Screen 3.pdf)
+        // Listado de Registros
         val records = db.getHistoryRecords(historyFilter)
         records.forEach { rec ->
             val itemRow = LinearLayout(this).apply {
@@ -1029,7 +1018,7 @@ class MainActivity : AppCompatActivity() {
             centerCol.addView(recSub)
             centerCol.addView(recTime)
 
-            // Badge de estado (Approved, Pending sync, Rejected - Screen 3.pdf)
+            // Badge de estado
             val (badgeBg, badgeTextColor) = when (rec.reviewStatus) {
                 "Pending sync" -> "#FEF08A" to "#92400E"
                 "Rejected" -> "#FECACA" to "#991B1B"
@@ -1060,9 +1049,7 @@ class MainActivity : AppCompatActivity() {
         return scroll
     }
 
-    // =========================================================================
-    // SCREEN 4: CAPTURA GUIADA DE EVIDENCIA FOTOGRÁFICA (Boceto Screen 4.pdf)
-    // =========================================================================
+    // Captura guiada de evidencia fotográfica
     private fun buildScreen4Camera(): View {
         val totalSteps = if (isCheckInFlow) 4 else 1
 
@@ -1098,7 +1085,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // 1. Header: <-  Check-in / Check-out (Screen 4.pdf)
+        // 1. Header: <- Check-in / Check-out
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1130,7 +1117,7 @@ class MainActivity : AppCompatActivity() {
         header.addView(flashIndicator)
         root.addView(header)
 
-        // 2. Stepper de 4 círculos conectados (Screen 4.pdf)
+        // 2. Stepper de 4 círculos conectados
         if (isCheckInFlow) {
             val stepperRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1160,7 +1147,7 @@ class MainActivity : AppCompatActivity() {
             root.addView(stepperRow)
         }
 
-        // 3. Subtítulo del Paso e Instrucción (Screen 4.pdf)
+        // 3. Subtítulo del Paso e Instrucción
         val stepTv = TextView(this).apply {
             text = stepTitle
             setTextColor(Color.WHITE)
@@ -1178,7 +1165,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(stepTv)
         root.addView(instructionTv)
 
-        // 4. Visor de Cámara con Guías Superpuestas (Screen 4.pdf)
+        // 4. Visor de Cámara con Guías Superpuestas
         val cameraWrapper = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
                 leftMargin = dp(20)
@@ -1192,7 +1179,7 @@ class MainActivity : AppCompatActivity() {
         cameraWrapper.addView(camView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(cameraWrapper)
 
-        // 5. Controles Inferiores: Disparador Circular + Botón Rotar Cámara (Screen 4.pdf)
+        // 5. Controles Inferiores: Disparador Circular + Botón Rotar Cámara
         val bottomControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1203,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
         }
 
-        // Botón obturador circular con anillo azul (Screen 4.pdf)
+        // Botón obturador circular con anillo azul
         val shutterBtn = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(78), dp(78)).apply { leftMargin = dp(36); rightMargin = dp(36) }
             background = roundedDrawable("#FFFFFF", dp(39), strokeColor = "#0D6EFD", strokeWidth = dp(5))
@@ -1213,7 +1200,7 @@ class MainActivity : AppCompatActivity() {
                     Toast.makeText(this@MainActivity, "⚡ Poca luz: se activó el flash", Toast.LENGTH_SHORT).show()
                 }
                 if (report.isDark || report.isBlurry) {
-                    // RF-04: Validación Previa No Bloqueante
+                    // Validación Previa No Bloqueante
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle("La foto salió oscura o borrosa")
                         .setMessage("Para una buena verificación conviene repetirla. ¿Querés volver a tomarla?")
@@ -1259,9 +1246,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * RF-06: Observaciones de Inicio de Turno + Confirmación de Fichaje con Timestamp NTP/Monotonic (RF-02)
-     */
+    // Observaciones de Inicio de Turno + Confirmación de Fichaje con
     private fun showConfirmAttendanceDialog() {
         val input = EditText(this).apply {
             hint = "Ej: Sin novedades"
@@ -1333,9 +1318,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // =========================================================================
-    // SCREEN 5: PATRULLAJE / RONDAS PERIMETRALES QR (Boceto Screen 5.pdf - RF-13)
-    // =========================================================================
+    // Patrullaje / rondas perimetrales qr
     private fun buildScreen5Patrol(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1346,7 +1329,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // 1. Header: <-  Patrullaje (Screen 5.pdf)
+        // 1. Header: <- Patrullaje
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1374,7 +1357,7 @@ class MainActivity : AppCompatActivity() {
         header.addView(resetBtn)
         root.addView(header)
 
-        // 2. Visor QR Superior con esquinas azules (Screen 5.pdf)
+        // 2. Visor QR Superior con esquinas azules
         val qrCamWrapper = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(250)).apply {
                 leftMargin = dp(18)
@@ -1460,7 +1443,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, dp(14), 0, dp(14))
             }
 
-            // Círculo verde con check o círculo gris vacío (Screen 5.pdf)
+            // Círculo verde con check o círculo gris vacío
             val statusCircle = TextView(this).apply {
                 text = if (cp.completed) "✓" else ""
                 setTextColor(Color.WHITE)
@@ -1640,9 +1623,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // =========================================================================
-    // PANTALLA PERFIL Y CONFIGURACIÓN SUPABASE / CASOS BORDE (Sección 6)
-    // =========================================================================
+    // Pantalla perfil y configuración supabase / casos borde
     private fun buildScreenProfile(): View {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -1722,7 +1703,7 @@ class MainActivity : AppCompatActivity() {
         }
         container.addView(infoCard)
 
-        // Botón Cerrar Sesión con validación de datos pendientes (Caso Borde Sección 6)
+        // Botón Cerrar Sesión con validación de datos pendientes
         container.addView(
             buildActionCard(
                 bgColorHex = "#FEE2E2",
@@ -1739,11 +1720,7 @@ class MainActivity : AppCompatActivity() {
         return scroll
     }
 
-    /**
-     * Caso Borde Sección 6: Cambio de Dispositivo con Datos Pendientes.
-     * Se emite una alerta visual en la app si el usuario intenta cerrar sesión teniendo
-     * registros en cola pendientes de sincronización.
-     */
+    // Cambio de Dispositivo con Datos Pendientes.
     private fun handleLogoutWithPendingCheck() {
         val pendingCount = db.getPendingSyncCount()
         if (pendingCount > 0) {
@@ -1775,9 +1752,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // =========================================================================
-    // HELPERS UI
-    // =========================================================================
+    // Helpers ui
     private fun dp(value: Int): Int {
         return TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,

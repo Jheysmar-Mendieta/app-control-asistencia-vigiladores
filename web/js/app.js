@@ -1,7 +1,4 @@
-/**
- * SG-GUARD | CONTROL Y SEGURIDAD - BACKOFFICE WEB INTERACTIVO + SUPABASE REALTIME
- * Mantiene la estética exacta de los Bocetos Screen 6..10 con máxima interactividad.
- */
+// Sg-guard | control y seguridad - backoffice web interactivo + supabase
 
 const STORAGE_KEY = 'SGGUARD_BACKOFFICE_CLEAN_V1';
 const SUPABASE_CFG_KEY = 'SGGUARD_SUPABASE_CFG_V1';
@@ -9,7 +6,7 @@ const SUPABASE_CFG_KEY = 'SGGUARD_SUPABASE_CFG_V1';
 const DEFAULT_SUPABASE_URL = 'https://cizfsnatlsxlonjshcts.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-';
 
-// Generador de ilustraciones SVG Data URI para las 5 evidencias (Screen 6) y códigos QR (Screen 9)
+// Generador de ilustraciones SVG Data URI para las 5 evidencias y códigos QR
 function createEvidenceSvgDataUri(kind, nameText = 'Juan Perez', legajoText = '4512', alertMode = false) {
   let svg = '';
   if (kind === 'ref' || kind === 'face') {
@@ -227,9 +224,7 @@ function showLiveToast(message, bgColor = '#0f172a') {
   }, 4800);
 }
 
-// ============================================================================
-// MODAL INTERACTIVO GLOBAL
-// ============================================================================
+// Modal interactivo global
 function openModal(title, htmlContent) {
   const backdrop = document.getElementById('app-modal-backdrop');
   const titleEl = document.getElementById('app-modal-title');
@@ -305,9 +300,7 @@ function updateBadges() {
   if (guardsCountEl) guardsCountEl.textContent = store.guards.length;
 }
 
-// ============================================================================
-// NAVEGACIÓN, MENÚS SUPERIORES Y ATAJOS DE TECLADO
-// ============================================================================
+// Navegación, menús superiores y atajos de teclado
 function initNavigation() {
   const links = document.querySelectorAll('.nav-link');
   const views = document.querySelectorAll('.view-container');
@@ -333,6 +326,13 @@ function initNavigation() {
 
   document.getElementById('supabase-status-pill')?.addEventListener('click', () => {
     document.querySelector('[data-target="view-config"]')?.click();
+  });
+
+  document.querySelectorAll('[data-goto]').forEach(el => {
+    el.addEventListener('click', () => {
+      const target = el.getAttribute('data-goto');
+      document.querySelector(`[data-target="${target}"]`)?.click();
+    });
   });
 
   document.getElementById('sidebar-supervisor-card')?.addEventListener('click', () => {
@@ -438,9 +438,7 @@ function initKeyboardShortcuts() {
   });
 }
 
-// ============================================================================
-// SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA (RF-11)
-// ============================================================================
+// Bandeja de revisión quíntuple de asistencia
 function renderScreen6ReviewTray() {
   const chipsContainer = document.getElementById('review-queue-chips');
   const strip = document.getElementById('review-meta-strip');
@@ -461,7 +459,7 @@ function renderScreen6ReviewTray() {
     return;
   }
 
-  // RF-05: Precalificación Automática - Priorizar fichajes con alertas de biometría, OCR, calzado o geocerca
+  // Precalificación Automática - Priorizar fichajes con alertas de biometría, OCR, calzado o geocerca
   store.pendingCheckins.sort((a, b) => {
     const scoreA = (!a.gpsOk ? 2 : 0) + (!a.bootsOk ? 2 : 0) + ((a.faceMatch ?? 100) < 90 ? 3 : 0);
     const scoreB = (!b.gpsOk ? 2 : 0) + (!b.bootsOk ? 2 : 0) + ((b.faceMatch ?? 100) < 90 ? 3 : 0);
@@ -472,7 +470,7 @@ function renderScreen6ReviewTray() {
     store.pendingQueueIndex = 0;
   }
 
-  // Renderizar chips rápidos de cola con etiqueta RF-05 si requiere atención prioritaria
+  // Renderizar chips rápidos de cola con etiqueta si requiere atención prioritaria
   if (chipsContainer) {
     chipsContainer.innerHTML = store.pendingCheckins.map((q, idx) => {
       const isPriority = !q.gpsOk || !q.bootsOk || (q.faceMatch ?? 100) < 90;
@@ -692,7 +690,7 @@ function initReviewTrayActions() {
     });
   });
 
-  // Contador 0/200 en vivo (Screen 6.pdf)
+  // Contador 0/200 en vivo
   const reasonInput = document.getElementById('input-reject-reason');
   const charCounter = document.getElementById('reject-char-counter');
   reasonInput?.addEventListener('input', () => {
@@ -727,7 +725,7 @@ function initReviewTrayActions() {
     );
   });
 
-  // APROBAR (Screen 6.pdf)
+  // APROBAR
   document.getElementById('btn-approve-checkin')?.addEventListener('click', () => {
     if (store.pendingCheckins.length === 0) return;
     const item = store.pendingCheckins.splice(store.pendingQueueIndex, 1)[0];
@@ -752,7 +750,7 @@ function initReviewTrayActions() {
     showLiveToast(`✅ Asistencia de ${item.guardName} (Legajo ${item.legajo}) APROBADA y sincronizada.`, '#15803d');
   });
 
-  // RECHAZAR CON MOTIVO OBLIGATORIO (Screen 6.pdf)
+  // RECHAZAR CON MOTIVO OBLIGATORIO
   document.getElementById('btn-reject-checkin')?.addEventListener('click', () => {
     if (store.pendingCheckins.length === 0) return;
     const reason = reasonInput ? reasonInput.value.trim() : '';
@@ -787,7 +785,7 @@ function initReviewTrayActions() {
     showLiveToast(`✕ Fichaje de ${item.guardName} RECHAZADO (${reason}).`, '#b91c1c');
   });
 
-  // PEDIR FOTO NUEVA INTERACTIVO (RF-11 - Screen 6.pdf)
+  // PEDIR FOTO NUEVA INTERACTIVO
   document.getElementById('btn-retake-photo')?.addEventListener('click', () => {
     if (store.pendingCheckins.length === 0) return;
     const item = store.pendingCheckins[store.pendingQueueIndex];
@@ -815,9 +813,7 @@ function initReviewTrayActions() {
   });
 }
 
-// ============================================================================
-// SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL (RF-14)
-// ============================================================================
+// Monitoreo de patrullaje y rondas en tiempo real
 function initRoundsActions() {
   document.getElementById('rounds-search-input')?.addEventListener('input', renderScreen7Rounds);
 
@@ -1014,9 +1010,7 @@ function refreshRoundsMapMarkers(roundObj) {
   });
 }
 
-// ============================================================================
-// SCREEN 8: GESTIÓN DE VIGILADORES Y LEGAJOS (PERSONAL - RF-10)
-// ============================================================================
+// Gestión de vigiladores y legajos
 function renderScreen8Personal() {
   const tbody = document.getElementById('personal-table-tbody');
   if (!tbody) return;
@@ -1222,9 +1216,7 @@ function clearGuardForm() {
   renderScreen8Personal();
 }
 
-// ============================================================================
-// SCREEN 9: GESTIÓN DE OBJETIVOS, GEOCERCAS Y PUNTOS QR
-// ============================================================================
+// Gestión de objetivos, geocercas y puntos qr
 function getActiveObjective() {
   const id = store.selectedObjectiveId || 'OBJ-005';
   return store.objectivesCatalog[id] || Object.values(store.objectivesCatalog)[0];
@@ -1362,7 +1354,7 @@ function initObjectivesActions() {
     showLiveToast(`➕ Checkpoint "${name}" agregado al objetivo.`, '#15803d');
   });
 
-  // Modal Interactivo Generador de Láminas QR Imprimibles (Screen 9.pdf)
+  // Modal Interactivo Generador de Láminas QR Imprimibles
   document.getElementById('btn-print-qr')?.addEventListener('click', () => {
     const obj = getActiveObjective();
     const cardsHtml = obj.checkpoints.map(cp => `
@@ -1437,9 +1429,7 @@ function initOrRefreshGeofenceMap() {
   }
 }
 
-// ============================================================================
-// SCREEN 10: REPORTES DE ASISTENCIA Y EXPORTACIÓN (RF-12)
-// ============================================================================
+// Reportes de asistencia y exportación
 function renderScreen10Reports() {
   const tbody = document.getElementById('reports-table-tbody');
   if (!tbody) return;
@@ -1563,7 +1553,7 @@ function initReportsActions() {
     });
   });
 
-  // Caso Borde Sección 6: Batería Agotada en el Momento de Salida
+  // Batería Agotada en el Momento de Salida
   document.getElementById('btn-manual-exit-modal')?.addEventListener('click', () => {
     if (store.guards.length === 0) {
       showLiveToast('⚠️ Primero date de alta en Personal.', '#d97706');
@@ -1652,9 +1642,7 @@ function initReportsActions() {
   });
 }
 
-// ============================================================================
-// CONECTOR REST Y WEBSOCKETS EN VIVO CON SUPABASE POSTGRESQL
-// ============================================================================
+// Conector rest y websockets en vivo con supabase postgresql
 function initSupabaseConfigActions() {
   const cfg = getSupabaseConfig();
   const urlInput = document.getElementById('cfg-supabase-url');

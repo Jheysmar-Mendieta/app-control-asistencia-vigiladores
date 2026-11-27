@@ -65,10 +65,7 @@ data class PatrolCheckpointItem(
     val syncStatus: String
 )
 
-/**
- * RF-08: Base de datos local SQLite con encriptación AES-256-GCM (CryptoManager)
- * y cola de sincronización asíncrona con GUID único idempotente (Sección 6).
- */
+// Base de datos local SQLite con encriptación AES-256-GCM (CryptoManager)
 class GuardOfflineDatabase(context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
@@ -78,7 +75,7 @@ class GuardOfflineDatabase(context: Context) :
     }
 
     override fun onCreate(db: SQLiteDatabase) {
-        // 1. Sesión Persistente Encriptada (RF-01)
+        // 1. Sesión Persistente Encriptada
         db.execSQL(
             """
             CREATE TABLE session_store (
@@ -94,7 +91,7 @@ class GuardOfflineDatabase(context: Context) :
             """.trimIndent()
         )
 
-        // 2. Objetivos Operativos y Geocercas (RF-07)
+        // 2. Objetivos Operativos y Geocercas
         db.execSQL(
             """
             CREATE TABLE objectives_local (
@@ -108,7 +105,7 @@ class GuardOfflineDatabase(context: Context) :
             """.trimIndent()
         )
 
-        // 3. Marcaciones y Registros de Historial con GUID Único Idempotente (RF-08, RF-09, Sección 6)
+        // 3. Marcaciones y Registros de Historial con GUID Único Idempotente
         db.execSQL(
             """
             CREATE TABLE history_records (
@@ -141,7 +138,7 @@ class GuardOfflineDatabase(context: Context) :
             """.trimIndent()
         )
 
-        // 4. Puntos de Control QR de Rondas Perimetrales (RF-13 - Screen 5)
+        // 4. Puntos de Control QR de Rondas Perimetrales
         db.execSQL(
             """
             CREATE TABLE patrol_checkpoints (
@@ -170,7 +167,7 @@ class GuardOfflineDatabase(context: Context) :
     }
 
     private fun seedInitialData(db: SQLiteDatabase) {
-        // Objetivos Operativos (coinciden con Bocetos Screen 2, 3, 6, 7, 8, 9, 10)
+        // Objetivos Operativos
         val objectives = listOf(
             ObjectiveTarget("OBJ-005", "Casa de Pruebas", "Manuel Láinez 2421, Boulogne, Buenos Aires", -34.5031051, -58.5792146, 60),
             ObjectiveTarget("OBJ-001", "Planta Zárate", "Ruta Nacional 9, Km 84, Zárate, Buenos Aires", -34.09845, -59.02847, 200),
@@ -190,7 +187,7 @@ class GuardOfflineDatabase(context: Context) :
             db.insert("objectives_local", null, cv)
         }
 
-        // 5 Puntos de Control QR exactos de Screen 5.pdf (0/5 al iniciar sin datos de relleno)
+        // 5 Puntos de Control QR exactos de (0/5 al iniciar sin datos de relleno)
         val checkpoints = listOf(
             PatrolCheckpointItem("CP-01", "QR-CASA-01", "Puerta principal", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
             PatrolCheckpointItem("CP-02", "QR-CASA-02", "Living", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
@@ -245,9 +242,7 @@ class GuardOfflineDatabase(context: Context) :
         db.insertWithOnConflict("history_records", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    // =========================================================================
-    // SESIÓN PERSISTENTE OFFLINE (RF-01)
-    // =========================================================================
+    // Sesión persistente offline
     fun saveSession(session: GuardSession) {
         val db = writableDatabase
         val cv = ContentValues().apply {
@@ -285,9 +280,7 @@ class GuardOfflineDatabase(context: Context) :
         writableDatabase.delete("session_store", null, null)
     }
 
-    // =========================================================================
-    // OBJETIVOS Y GEOCERCAS (RF-07)
-    // =========================================================================
+    // Objetivos y geocercas
     fun getAllObjectives(): List<ObjectiveTarget> {
         val list = mutableListOf<ObjectiveTarget>()
         val cursor = readableDatabase.rawQuery("SELECT * FROM objectives_local", null)
@@ -308,9 +301,7 @@ class GuardOfflineDatabase(context: Context) :
         return list
     }
 
-    // =========================================================================
-    // MARCACIONES Y COLA OFFLINE-FIRST (RF-08, RF-09)
-    // =========================================================================
+    // Marcaciones y cola offline-first
     fun insertHistoryRecord(record: HistoryRecord) {
         insertHistoryInternal(writableDatabase, record, System.currentTimeMillis())
     }
@@ -388,9 +379,7 @@ class GuardOfflineDatabase(context: Context) :
         writableDatabase.update("history_records", cv, "guid = ?", arrayOf(guid))
     }
 
-    // =========================================================================
-    // RONDAS PERIMETRALES QR (RF-13)
-    // =========================================================================
+    // Rondas perimetrales qr
     fun getPatrolCheckpoints(): List<PatrolCheckpointItem> {
         val list = mutableListOf<PatrolCheckpointItem>()
         val cursor = readableDatabase.rawQuery("SELECT * FROM patrol_checkpoints ORDER BY id ASC", null)

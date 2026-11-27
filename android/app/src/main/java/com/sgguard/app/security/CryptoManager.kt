@@ -10,10 +10,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * RF-01 y RF-08: Encriptación AES-256-GCM respaldada por AndroidKeyStore
- * para resguardar tokens de sesión offline y metadatos sensibles en SQLite.
- */
+// y Encriptación AES-256-GCM respaldada por AndroidKeyStore
 object CryptoManager {
     private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     private const val KEY_ALIAS = "SGGuardOfflineMasterKey_v1"

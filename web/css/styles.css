@@ -1,7 +1,4 @@
-/* ==========================================================================
-   SG-GUARD | CONTROL Y SEGURIDAD - ESTILOS OFICIALES BACKOFFICE WEB
-   Estética fiel a los Bocetos Screen 6..10 con micro-interacciones y dinamismo
-   ========================================================================== */
+/* Sg-guard | control y seguridad - estilos oficiales backoffice web */
 
 :root {
   --sidebar-bg: #0b192c;
@@ -50,9 +47,7 @@ body {
   width: 100vw;
 }
 
-/* ==========================================================================
-   SIDEBAR IZQUIERDO (#0B192C - Idéntico a Screen 6..10)
-   ========================================================================== */
+/* Sidebar izquierdo */
 .sidebar {
   width: 245px;
   background-color: var(--sidebar-bg);
@@ -198,9 +193,7 @@ body {
   color: #94a3b8;
 }
 
-/* ==========================================================================
-   MAIN CONTENT AREA & TOPBAR
-   ========================================================================== */
+/* Main content area & topbar */
 .main-area {
   flex: 1;
   display: flex;
@@ -460,9 +453,7 @@ body {
   margin-top: 2px;
 }
 
-/* ==========================================================================
-   SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA
-   ========================================================================== */
+/* Bandeja de revisión quíntuple de asistencia */
 .queue-chips-strip {
   display: flex;
   align-items: center;
@@ -890,9 +881,7 @@ body {
   color: #cbd5e1;
 }
 
-/* ==========================================================================
-   SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL
-   ========================================================================== */
+/* Monitoreo de patrullaje y rondas en tiempo real */
 .kpi-row-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -967,7 +956,7 @@ body {
   color: var(--text-dark);
 }
 
-/* Tablas limpias estilo SG-Guard (Screen 7, 8, 9, 10) */
+/* Tablas limpias estilo SG-Guard */
 .sg-table {
   width: 100%;
   border-collapse: collapse;
@@ -1081,9 +1070,7 @@ body {
   margin-left: 6px;
 }
 
-/* ==========================================================================
-   SCREEN 8: GESTIÓN DE VIGILADORES Y LEGAJOS (PERSONAL)
-   ========================================================================== */
+/* Gestión de vigiladores y legajos (personal) */
 .personal-split {
   display: grid;
   grid-template-columns: 1fr 365px;
@@ -1215,9 +1202,7 @@ body {
   color: var(--text-body);
 }
 
-/* ==========================================================================
-   SCREEN 9: GESTIÓN DE OBJETIVOS, GEOCERCAS Y PUNTOS QR
-   ========================================================================== */
+/* Gestión de objetivos, geocercas y puntos qr */
 .objectives-top-grid {
   display: grid;
   grid-template-columns: 1fr 1.15fr;
@@ -1275,9 +1260,7 @@ body {
 .action-icon-btn.edit { background: #2b7de9; }
 .action-icon-btn.del { background: #d9383a; }
 
-/* ==========================================================================
-   MODALES INTERACTIVOS (ZOOM DE EVIDENCIA, GENERADOR QR, AUDITORÍA)
-   ========================================================================== */
+/* Modales interactivos (zoom de evidencia, generador qr, auditoría) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1353,3 +1336,70 @@ body {
   text-align: center;
   background: #ffffff;
 }
+
+/* Estilos auxiliares del panel */
+.u-s1 { color:#94a3b8; }
+.u-s2 { font-size:0.8rem; color:#64748b; font-weight:500; }
+.u-s3 { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px; }
+.u-s4 { font-size:0.84rem; }
+.u-s5 { padding:3px 8px; font-size:0.7rem; }
+.u-s6 { display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; font-size:0.76rem; }
+.u-s7 { display:flex; gap:10px; }
+.u-s8 { text-decoration:none; }
+.u-s9 { font-size:1.8rem; }
+.u-s10 { color:#1d63b8; }
+.u-s11 { color:#259c58; }
+.u-s12 { display:flex; flex-direction:column; gap:8px; font-size:0.84rem; }
+.u-s13 { font-size:0.85rem; color:var(--text-body); line-height:1.5; }
+.u-s14 { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+.u-s15 { display:flex; align-items:center; gap:8px; }
+.u-s16 { padding:5px 10px; font-size:0.76rem; }
+.u-s17 { padding:5px 10px; }
+.u-s18 { font-size:0.82rem; font-weight:700; }
+.u-s19 { font-size:0.75rem; color:var(--text-muted); }
+.u-s20 { font-size:0.75rem; color:var(--green-ok); }
+.u-s21 { font-size:0.74rem; color:var(--text-muted); font-weight:600; }
+.u-s22 { display:flex; gap:10px; align-items:center; }
+.u-s23 { background:#259c58; width:42px; height:42px; }
+.u-s24 { font-size:1.8rem; color:#2b7de9; }
+.u-s25 { font-size:1.8rem; color:#d97706; }
+.u-s26 { display:flex; justify-content:space-between; align-items:center; }
+.u-s27 { padding:3px 8px; font-size:0.72rem; }
+.u-s28 { font-size:0.72rem; color:var(--primary-blue); font-weight:600; }
+.u-s29 { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.u-s30 { min-width:260px; }
+.u-s31 { font-size:0.84rem; font-weight:600; }
+.u-s32 { display:flex; gap:8px; }
+.u-s33 { margin-bottom:6px; }
+.u-s34 { display:none; }
+.u-s35 { display:none; width:76px; height:76px; border-radius:8px; object-fit:cover; margin:0 auto 6px auto; }
+.u-s36 { font-size:1.6rem; margin-bottom:4px; }
+.u-s37 { display:flex; gap:10px; flex-wrap:wrap; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.78rem; }
+.u-s38 { display:flex; align-items:center; gap:5px; cursor:pointer; }
+.u-s39 { display:flex; gap:10px; margin-top:8px; }
+.u-s40 { display:flex; gap:8px; align-items:center; }
+.u-s41 { font-size:0.82rem; font-weight:600; }
+.u-s42 { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.u-s43 { width:110px; }
+.u-s44 { flex:1; accent-color:#259c58; }
+.u-s45 { padding:4px 10px; font-size:0.75rem; }
+.u-s46 { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+.u-s47 { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:0.8rem; }
+.u-s48 { width:140px; padding:4px 8px; }
+.u-s49 { width:70px; padding:4px 8px; }
+.u-s50 { text-align:right; }
+.u-s51 { display:flex; gap:10px; flex-wrap:wrap; }
+.u-s52 { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.u-s53 { min-width:200px; }
+.u-s54 { min-width:170px; }
+.u-s55 { min-width:150px; }
+.u-s56 { font-size:1.6rem; }
+.u-s57 { color:#d97706; }
+.u-s58 { font-size:1.6rem; color:#d97706; }
+.u-s59 { color:#b91c1c; }
+.u-s60 { font-size:1.6rem; color:#b91c1c; }
+.u-s61 { color:#991b1b; }
+.u-s62 { font-size:1.6rem; color:#991b1b; }
+.u-s63 { display:flex; gap:10px; margin-top:10px; }
+.u-s64 { font-size:0.85rem; color:var(--text-body); line-height:1.6; }
+.u-s65 { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:10px; }

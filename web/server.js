@@ -1,13 +1,4 @@
-/**
- * SG-GUARD | Servidor Web + Puente API REST local (Puerto 3000)
- *
- * - Sirve el Backoffice Web en http://localhost:3000 (requiere iniciar sesión).
- * - Expone endpoints compatibles con PostgREST (/rest/v1/...) para pruebas en la red local.
- *
- * Credenciales del supervisor: archivo `server.config.local.json` (NO se sube a Git):
- *   { "user": "supervisor", "password": "Supervisor123" }
- */
-
+// Servidor local del panel web y API REST en el puerto 3000
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -16,20 +7,18 @@ const crypto = require('crypto');
 
 const PORT = 3000;
 const ROOT_DIR = path.join(__dirname, '..');
+const HTML_DIR = path.join(__dirname, 'html');
 const DB_FILE = path.join(ROOT_DIR, 'supabase', 'realtime_store.json');
 const CONFIG_FILE = path.join(__dirname, 'server.config.local.json');
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
-// ---------------------------------------------------------------------------
-// Configuración y credenciales
-// ---------------------------------------------------------------------------
+// Carga de credenciales locales
 function loadConfig() {
   try {
     const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
     if (cfg.user && cfg.password) return cfg;
   } catch (_) {}
-  console.error('\n[SG-Guard] Falta el archivo web/server.config.local.json con { "user": "...", "password": "..." }.');
-  console.error('[SG-Guard] El servidor no inicia sin credenciales de supervisor.\n');
+  console.error('\n[SG-Guard] Falta web/server.config.local.json con { "user": "...", "password": "..." }.');
   process.exit(1);
 }
 
@@ -49,15 +38,14 @@ const PUBLISHABLE_KEY = loadPublishableKey();
 function sha(value) {
   return crypto.createHash('sha256').update(String(value)).digest();
 }
+
 function safeEqual(a, b) {
   return crypto.timingSafeEqual(sha(a), sha(b));
 }
 
-// ---------------------------------------------------------------------------
-// Sesiones y límite de intentos
-// ---------------------------------------------------------------------------
-const sessions = new Map(); // token -> expira
-const failedAttempts = new Map(); // ip -> { count, until }
+// Sesiones y control de intentos fallidos
+const sessions = new Map();
+const failedAttempts = new Map();
 
 function parseCookies(req) {
   const out = {};
@@ -98,9 +86,7 @@ function sendJson(res, status, obj, extraHeaders = {}) {
   res.end(JSON.stringify(obj));
 }
 
-// ---------------------------------------------------------------------------
-// Base de datos local de pruebas
-// ---------------------------------------------------------------------------
+// Almacenamiento local de respaldo
 function loadDb() {
   try {
     if (fs.existsSync(DB_FILE)) {
@@ -135,16 +121,14 @@ function serveFile(res, fullPath) {
   fs.createReadStream(fullPath).pipe(res);
 }
 
-// ---------------------------------------------------------------------------
-// Servidor
-// ---------------------------------------------------------------------------
+// Rutas HTTP
 const server = http.createServer((req, res) => {
   const parsed = url.parse(req.url, true);
   const pathname = parsed.pathname;
 
-  // ----- Inicio / cierre de sesión -----
+  // Login y logout
   if (pathname === '/login' && req.method === 'GET') {
-    serveFile(res, path.join(__dirname, 'login.html'));
+    serveFile(res, path.join(HTML_DIR, 'login.html'));
     return;
   }
 
@@ -186,7 +170,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // ----- API REST local (compatible con PostgREST) -----
+  // API REST local
   if (pathname.startsWith('/rest/v1/')) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
@@ -198,7 +182,6 @@ const server = http.createServer((req, res) => {
       return;
     }
 
-    // Acceso: sesión del supervisor, o la app móvil con la clave publicable del proyecto
     const apiKey = req.headers['apikey'] || '';
     const keyOk = PUBLISHABLE_KEY && apiKey && safeEqual(apiKey, PUBLISHABLE_KEY);
     if (!isAuthenticated(req) && !keyOk) {
@@ -260,7 +243,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // ----- Archivos del Backoffice (requieren sesión) -----
+  // Archivos estáticos del panel
   let safePath;
   try {
     safePath = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
@@ -269,9 +252,19 @@ const server = http.createServer((req, res) => {
     res.end('Bad request');
     return;
   }
+
+  // Recursos públicos del login
+  if (safePath === '/css/login.css' || safePath === '/js/login.js') {
+    serveFile(res, path.join(__dirname, safePath.slice(1)));
+    return;
+  }
+
   let fullPath;
   let isIndex = false;
-  if (safePath.startsWith('/apk/')) {
+  if (safePath === '/index.html') {
+    fullPath = path.join(HTML_DIR, 'index.html');
+    isIndex = true;
+  } else if (safePath.startsWith('/apk/')) {
     const apkDir = path.join(ROOT_DIR, 'apk');
     fullPath = path.resolve(apkDir, safePath.slice('/apk/'.length));
     const relApk = path.relative(apkDir, fullPath).split(path.sep).join('/');
@@ -283,9 +276,7 @@ const server = http.createServer((req, res) => {
   } else {
     fullPath = path.resolve(__dirname, '.' + safePath);
     const relPath = path.relative(__dirname, fullPath).split(path.sep).join('/');
-    isIndex = relPath === 'index.html';
-    const isPublicPath = isIndex || /^(css|js)\//.test(relPath);
-    if (!isPublicPath) {
+    if (!/^(css|js)\//.test(relPath)) {
       res.writeHead(404);
       res.end('Not found');
       return;
@@ -312,5 +303,5 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`SG-Guard Backoffice escuchando en http://localhost:${PORT} (requiere login)`);
+  console.log(`SG-Guard escuchando en http://localhost:${PORT}`);
 });

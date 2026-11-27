@@ -27,11 +27,11 @@ import java.io.FileOutputStream
 import kotlin.math.abs
 
 enum class GuideOverlayMode {
-    FACE_OVAL,      // Paso 1: Rostro (Cámara Frontal) - Screen 4
-    TORSO_FRAME,    // Paso 2: Torso (Cámara Frontal a Brazo Extendido)
-    BADGE_RECT,     // Paso 3: Credencial (Cámara Trasera)
-    BOOTS_FRAME,    // Paso 4: Pies / Calzado (Cámara Trasera hacia abajo)
-    QR_SCANNER      // Patrullaje QR - Screen 5
+    FACE_OVAL,      // Paso 1: Rostro (cámara frontal)
+    TORSO_FRAME,    // Paso 2: Torso (cámara frontal)
+    BADGE_RECT,     // Paso 3: Credencial (cámara trasera)
+    BOOTS_FRAME,    // Paso 4: Calzado (cámara trasera)
+    QR_SCANNER      // Lector QR de rondas
 }
 
 data class PhotoQualityReport(
@@ -44,12 +44,7 @@ data class PhotoQualityReport(
     val jpegQualityApplied: Int
 )
 
-/**
- * RF-03, RF-04 y Sección 5:
- * Vista previa de cámara en vivo con guías gráficas (Overlay), despejado automático
- * de cámara frontal (mirroring fix), control de linterna/flash automático en penumbra,
- * análisis rápido no bloqueante de luminancia/desenfoque y compresión diferenciada.
- */
+// , y
 class CameraAnalyzerView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -79,7 +74,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
     private var backgroundThread: HandlerThread? = null
     private var backgroundHandler: Handler? = null
 
-    // ---- Lectura real de códigos QR (modo QR_SCANNER) ----
+    // Lectura real de códigos QR (modo QR_SCANNER)
     var onQrDetected: ((String) -> Unit)? = null
     var qrScanningEnabled: Boolean = true
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -296,7 +291,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
             val builder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             builder.addTarget(surface)
 
-            // RF-04: Control de Linterna/Flash automático en cámara trasera si hay penumbra
+            // Control de Linterna/Flash automático en cámara trasera si hay penumbra
             if (!useFrontCamera && (torchEnabled || forceLowLightSimulation)) {
                 val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 if (hasFlash) {
@@ -360,14 +355,11 @@ class CameraAnalyzerView @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Captura en vivo (sin permitir galería - Sección 5), aplica corrección de efecto espejo
-     * en cámara frontal, evalúa luminancia y desenfoque (RF-04) y comprime según propósito.
-     */
+    // Captura en vivo, aplica corrección de efecto espejo
     fun captureAndAnalyzePhoto(stepIndex: Int): PhotoQualityReport {
         val rawBitmap = textureView.bitmap ?: generateRealisticPreviewBitmap()
 
-        // Sección 5: Despejado Automático (Mirroring Correction) en cámara frontal
+        // Despejado Automático (Mirroring Correction) en cámara frontal
         val correctedBitmap = if (useFrontCamera) {
             val matrix = Matrix().apply { preScale(-1f, 1f) }
             Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
@@ -375,13 +367,13 @@ class CameraAnalyzerView @JvmOverloads constructor(
             rawBitmap
         }
 
-        // RF-04: Análisis rápido en dispositivo para luminancia mínima y desenfoque
+        // Análisis rápido en dispositivo para luminancia mínima y desenfoque
         val (avgLum, sharpness) = analyzeLuminanceAndSharpness(correctedBitmap)
         val effectiveLuminance = if (forceLowLightSimulation) 28.0 else avgLum
         val isDark = effectiveLuminance < 42.0
         val isBlurry = sharpness < 8.5 && forceLowLightSimulation
 
-        // RF-04: Activación automática del LED de flash en cámara trasera si detecta penumbra
+        // Activación automática del LED de flash en cámara trasera si detecta penumbra
         var autoFlashTriggered = false
         if (!useFrontCamera && effectiveLuminance < 65.0) {
             torchEnabled = true
@@ -389,7 +381,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
             restartCameraPreview()
         }
 
-        // Sección 5: Compresión Diferenciada por Propósito
+        // Compresión Diferenciada por Propósito
         // Rostro (Paso 1) y Credencial (Paso 3): Compresión media (85% alta definición para OCR/detalles)
         // Torso (Paso 2) y Pies (Paso 4): Compresión más agresiva (60% para optimizar datos celulares)
         val jpegQuality = if (guideMode == GuideOverlayMode.FACE_OVAL || guideMode == GuideOverlayMode.BADGE_RECT) {
@@ -502,7 +494,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
 
             when (guideMode) {
                 GuideOverlayMode.FACE_OVAL -> {
-                    // Screen 4.pdf: Óvalo central para Rostro + 4 esquinas blancas
+                    // Óvalo central para Rostro + 4 esquinas blancas
                     val rx = w * 0.28f
                     val ry = h * 0.30f
                     val oval = RectF(cx - rx, cy - ry, cx + rx, cy + ry)
@@ -532,7 +524,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
                 }
 
                 GuideOverlayMode.QR_SCANNER -> {
-                    // Screen 5.pdf: Marco cuadrado de escaneo QR con esquinas celestes/azules
+                    // Marco cuadrado de escaneo QR con esquinas celestes/azules
                     val size = minOf(w, h) * 0.56f
                     val left = cx - size / 2f
                     val top = cy - size / 2f
@@ -545,7 +537,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
 
         private fun drawSimulatedCameraScene(canvas: Canvas, w: Float, h: Float, cx: Float, cy: Float) {
             if (guideMode == GuideOverlayMode.QR_SCANNER) {
-                // Fondo gris texturado de pared + tarjeta QR blanca como en Screen 5.pdf
+                // Fondo gris texturado de pared + tarjeta QR blanca como en
                 val bgPaint = Paint().apply { color = Color.parseColor("#646A73") }
                 canvas.drawRect(0f, 0f, w, h, bgPaint)
                 val qrSize = minOf(w, h) * 0.44f
@@ -573,7 +565,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
                     }
                 }
             } else {
-                // Escena de cámara en vivo para Screen 4.pdf
+                // Escena de cámara en vivo para
                 val bgPaint = Paint().apply { color = Color.parseColor("#475569") }
                 canvas.drawRect(0f, 0f, w, h, bgPaint)
                 canvas.drawCircle(cx, cy - h * 0.04f, w * 0.16f, fillPaint)

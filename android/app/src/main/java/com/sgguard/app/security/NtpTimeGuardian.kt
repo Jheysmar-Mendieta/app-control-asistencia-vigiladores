@@ -8,13 +8,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * RF-02: Timestamp Securizado (Previsión de Fraude Horario).
- * El timestamp de cada marcación no depende del reloj modificable del sistema operativo.
- * Obtiene la hora desde servidor central/NTP cuando hay red y resguarda un contador
- * relativo (SystemClock.elapsedRealtime / Monotonic Clock) para calcular con precisión
- * la hora real de cada fichaje en modo offline.
- */
+// Timestamp Securizado (Previsión de Fraude Horario).
 object NtpTimeGuardian {
     private const val PREFS_NAME = "sgguard_monotonic_clock"
     private const val KEY_ANCHOR_EPOCH = "anchor_epoch_ms"
@@ -67,7 +61,7 @@ object NtpTimeGuardian {
                     onSynced?.invoke(serverDateMs)
                 }
             } catch (_: Exception) {
-                // Sin red: continúa operando con el Monotonic Clock resguardado (RF-02)
+                // Sin red: continúa operando con el Monotonic Clock resguardado
             }
         }.start()
     }
@@ -108,7 +102,7 @@ object NtpTimeGuardian {
         return if (isOnline && isNtpSyncedInSession) {
             "NTP / API Central Securizado"
         } else {
-            "Uptime Monotonic Clock (Offline RF-02)"
+            "Reloj monotónico local (offline)"
         }
     }
 }

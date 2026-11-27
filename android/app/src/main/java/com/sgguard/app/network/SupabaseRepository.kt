@@ -19,11 +19,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-/**
- * Conector REST oficial con Supabase (PostgreSQL + Realtime) con soporte Offline-First,
- * envío de las 4 fotos reales capturadas en el celular (codificadas y comprimidas),
- * Idempotencia por GUID (Sección 6) y sincronización bidireccional del dictamen del supervisor.
- */
+// Conector REST oficial con Supabase (PostgreSQL + Realtime) con soporte
 object SupabaseRepository {
     private const val PREFS_NAME = "sgguard_supabase_config"
     private const val KEY_URL = "supabase_url"
@@ -64,10 +60,7 @@ object SupabaseRepository {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    /**
-     * RF-01: Autentica al vigilador contra la tabla `guards` de Supabase PostgreSQL
-     * (donde el usuario se da de alta desde el Backoffice Web en Screen 8: Personal).
-     */
+    // Autentica al vigilador contra la tabla `guards` de Supabase PostgreSQL
     fun authenticateGuardAsync(
         context: Context,
         empIdOrDni: String,
@@ -110,7 +103,7 @@ object SupabaseRepository {
                     conn.disconnect()
 
                     if (matchedObj == null) {
-                        onResult(null, "No se encontró el Legajo/DNI '$empIdOrDni'. Primero date de alta en la Web (Personal - Screen 8) y pulsa Guardar Vigilador.")
+                        onResult(null, "No se encontró el Legajo/DNI '$empIdOrDni'. Primero date de alta en la Web (Personal) y guardá el vigilador.")
                         return@Thread
                     }
 
@@ -148,10 +141,7 @@ object SupabaseRepository {
         }.start()
     }
 
-    /**
-     * Convierte una foto capturada en el celular a Data URI JPEG compacta para que el
-     * Backoffice Web la muestre en tiempo real en la Bandeja Quíntuple (Screen 6).
-     */
+    // Convierte una foto capturada en el celular a Data URI JPEG compacta
     private fun encodePhotoFileToDataUri(filePath: String, quality: Int): String {
         if (filePath.isBlank()) return ""
         return try {
@@ -172,13 +162,7 @@ object SupabaseRepository {
         }
     }
 
-    /**
-     * Sincroniza la cola local SQLite con Supabase PostgreSQL en segundo plano:
-     * 1. Usa `on_conflict=guid` y `Prefer: resolution=merge-duplicates` para idempotencia estricta (Sección 6).
-     * 2. Reintentos exponenciales (1s, 2s, 4s) ante microcortes de señal (Sección 6: Operación Offline Prolongada).
-     * 3. Si hay 20+ marcaciones acumuladas (Sección 6), envía primero los metadatos JSON livianos (prioridad alta)
-     *    y en segunda pasada sube las imágenes pesadas sin ahogar el ancho de banda móvil.
-     */
+    // Sincroniza la cola local SQLite con Supabase PostgreSQL en segundo plano
     fun syncPendingQueueAsync(
         context: Context,
         db: GuardOfflineDatabase,
@@ -196,7 +180,7 @@ object SupabaseRepository {
             val anonKey = getSupabaseAnonKey(context)
             var syncedCount = 0
 
-            // Caso Borde Sección 6: Acumulación de 20+ Marcaciones Locales -> Prioridad alta a metadatos JSON livianos
+            // Acumulación de 20+ Marcaciones Locales -> Prioridad alta a metadatos JSON livianos
             if (pending.size >= 20 && baseUrl.startsWith("http")) {
                 for (record in pending) {
                     pushRecordWithExponentialBackoff(baseUrl, anonKey, record, includePhotos = false)
@@ -289,7 +273,7 @@ object SupabaseRepository {
                     put("approval_status", "APROBADO")
                 }
             } else {
-                // Sección 5: Compresión diferenciada (82-85% Rostro y Credencial, 60% Torso y Calzado)
+                // Compresión diferenciada (82-85% Rostro y Credencial, 60% Torso y Calzado)
                 val faceDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoFacePath, 82) else ""
                 val torsoDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoTorsoPath, 60) else ""
                 val badgeDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoBadgePath, 82) else ""
@@ -332,7 +316,7 @@ object SupabaseRepository {
                     setRequestProperty("Authorization", "Bearer $anonKey")
                 }
                 setRequestProperty("Content-Type", "application/json")
-                // Idempotencia en Sincronización (Sección 6 del PDF)
+                // Idempotencia en Sincronización
                 setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
             }
 

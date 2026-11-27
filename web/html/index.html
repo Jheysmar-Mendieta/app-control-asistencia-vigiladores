@@ -8,13 +8,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body>
   <div class="app-layout">
-    <!-- ====================================================================
-         SIDEBAR IZQUIERDO (#0B192C - Idéntico a Bocetos Screen 6..10)
-         ==================================================================== -->
+    <!-- Sidebar izquierdo -->
     <aside class="sidebar">
       <div class="sidebar-brand">
         <div class="brand-shield">🛡️</div>
@@ -62,22 +60,20 @@
           <strong>Supervisor</strong>
           <span id="sidebar-sup-objective">Casa de Pruebas</span>
         </div>
-        <span style="color:#94a3b8;">›</span>
+        <span class="u-s1">›</span>
       </div>
     </aside>
 
-    <!-- ====================================================================
-         ÁREA PRINCIPAL DE CONTENIDO
-         ==================================================================== -->
+    <!-- Área principal de contenido -->
     <div class="main-area">
-      <!-- TOPBAR SUPERIOR -->
+      <!-- Topbar superior -->
       <header class="topbar">
         <div class="topbar-left">
           <div class="db-status-pill connected" id="supabase-status-pill" title="Haz clic para ver o editar conexión Supabase PostgreSQL">
             <span class="live-pulse-dot"></span>
             <span id="supabase-status-text">Supabase PostgreSQL: Conectado en Vivo</span>
           </div>
-          <span style="font-size:0.8rem; color:#64748b; font-weight:500;" id="live-ntp-clock">🕒 --:--:-- hs</span>
+          <span id="live-ntp-clock" class="u-s2">🕒 --:--:-- hs</span>
         </div>
 
         <div class="topbar-right">
@@ -88,11 +84,11 @@
           </div>
 
           <div class="notif-drawer" id="notif-drawer">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
-              <strong style="font-size:0.84rem;">Eventos Recibidos en Vivo</strong>
-              <button class="btn-outline" id="btn-sync-now" style="padding:3px 8px; font-size:0.7rem;">🔄 Sincronizar</button>
+            <div class="u-s3">
+              <strong class="u-s4">Eventos Recibidos en Vivo</strong>
+              <button class="btn-outline u-s5" id="btn-sync-now">🔄 Sincronizar</button>
             </div>
-            <div id="notif-drawer-list" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; font-size:0.76rem;"></div>
+            <div id="notif-drawer-list" class="u-s6"></div>
           </div>
 
           <button class="logout-btn" id="btn-topbar-logout">
@@ -102,9 +98,7 @@
         </div>
       </header>
 
-      <!-- ==================================================================
-           VISTA INICIO (RESUMEN EJECUTIVO DINÁMICO)
-           ================================================================== -->
+      <!-- Vista inicio (resumen ejecutivo dinámico) -->
       <section class="view-container" id="view-home">
         <div class="section-header-row">
           <div class="section-title-group">
@@ -114,69 +108,69 @@
               <p>Resumen en vivo de asistencias, rondas y personal.</p>
             </div>
           </div>
-          <div style="display:flex; gap:10px;">
-            <a href="apk/SG-Guard-App-debug.apk" download class="btn-green" style="text-decoration:none;">
+          <div class="u-s7">
+            <a href="apk/SG-Guard-App-debug.apk" download class="btn-green u-s8">
               📲 Descargar APK Android
             </a>
           </div>
         </div>
 
         <div class="kpi-row-4">
-          <div class="kpi-card" onclick="document.querySelector('[data-target=view-personal]').click()">
+          <div class="kpi-card" data-goto="view-personal">
             <div>
               <div class="kpi-label">Contingente Activo</div>
               <div class="kpi-num" id="home-kpi-guards">0</div>
             </div>
-            <span style="font-size:1.8rem;">🛡️</span>
+            <span class="u-s9">🛡️</span>
           </div>
-          <div class="kpi-card" onclick="document.querySelector('[data-target=view-objectives]').click()">
+          <div class="kpi-card" data-goto="view-objectives">
             <div>
               <div class="kpi-label">Objetivos Configurados</div>
               <div class="kpi-num" id="home-kpi-objectives">0</div>
             </div>
-            <span style="font-size:1.8rem;">🎯</span>
+            <span class="u-s9">🎯</span>
           </div>
-          <div class="kpi-card" onclick="document.querySelector('[data-target=view-review]').click()">
+          <div class="kpi-card" data-goto="view-review">
             <div>
               <div class="kpi-label">Pendientes Revisión</div>
-              <div class="kpi-num" id="home-kpi-pending" style="color:#1d63b8;">0</div>
+              <div class="kpi-num u-s10" id="home-kpi-pending">0</div>
             </div>
-            <span style="font-size:1.8rem;">☑️</span>
+            <span class="u-s9">☑️</span>
           </div>
-          <div class="kpi-card" onclick="document.querySelector('[data-target=view-rounds]').click()">
+          <div class="kpi-card" data-goto="view-rounds">
             <div>
               <div class="kpi-label">Rondas QR Completadas</div>
-              <div class="kpi-num" id="home-kpi-rounds" style="color:#259c58;">0</div>
+              <div class="kpi-num u-s11" id="home-kpi-rounds">0</div>
             </div>
-            <span style="font-size:1.8rem;">📍</span>
+            <span class="u-s9">📍</span>
           </div>
         </div>
 
         <div class="objectives-top-grid">
           <div class="white-panel">
             <h3>⚡ Actividad reciente</h3>
-            <div id="home-recent-sync-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.84rem;"></div>
+            <div id="home-recent-sync-list" class="u-s12"></div>
           </div>
 
           <div class="white-panel">
             <h3>🎯 Accesos Rápidos de Supervisión</h3>
-            <p style="font-size:0.85rem; color:var(--text-body); line-height:1.5;">
+            <p class="u-s13">
               Elegí un módulo para revisar asistencias, seguir las rondas en el mapa o gestionar personal y objetivos.
             </p>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
-              <button class="btn-blue" onclick="document.querySelector('[data-target=view-review]').click()">
+            <div class="u-s14">
+              <button class="btn-blue" data-goto="view-review">
                 ☑️ Bandeja de Revisión
               </button>
-              <button class="btn-outline" onclick="document.querySelector('[data-target=view-rounds]').click()">
+              <button class="btn-outline" data-goto="view-rounds">
                 📍 Monitoreo de Rondas
               </button>
-              <button class="btn-outline" onclick="document.querySelector('[data-target=view-personal]').click()">
+              <button class="btn-outline" data-goto="view-personal">
                 👥 Personal y Legajos
               </button>
-              <button class="btn-outline" onclick="document.querySelector('[data-target=view-objectives]').click()">
+              <button class="btn-outline" data-goto="view-objectives">
                 🎯 Geocercas y QR
               </button>
-              <button class="btn-outline" onclick="document.querySelector('[data-target=view-reports]').click()">
+              <button class="btn-outline" data-goto="view-reports">
                 📊 Reportes y Excel
               </button>
             </div>
@@ -184,23 +178,21 @@
         </div>
       </section>
 
-      <!-- ==================================================================
-           SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA
-           ================================================================== -->
+      <!-- Bandeja de revisión quíntuple de asistencia -->
       <section class="view-container active" id="view-review">
         <!-- Selector Rápido de Cola en Vivo -->
         <div class="queue-chips-strip" id="review-queue-chips"></div>
 
-        <!-- Strip Superior de Metadatos (Idéntico a Screen 6.pdf) -->
+        <!-- Strip Superior de Metadatos -->
         <div class="meta-strip-bar">
           <div class="meta-strip-items" id="review-meta-strip"></div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn-outline" id="btn-compare-faces" style="padding:5px 10px; font-size:0.76rem;" title="Comparar Foto Legajo vs Rostro en Vivo">
+          <div class="u-s15">
+            <button class="btn-outline u-s16" id="btn-compare-faces" title="Comparar Foto Legajo vs Rostro en Vivo">
               🔍 Comparar Biometría
             </button>
-            <button class="btn-outline" id="btn-prev-checkin" style="padding:5px 10px;" title="Atajo: Flecha Izquierda">◀</button>
-            <span id="review-queue-counter" style="font-size:0.82rem; font-weight:700;">1 / 3</span>
-            <button class="btn-outline" id="btn-next-checkin" style="padding:5px 10px;" title="Atajo: Flecha Derecha">▶</button>
+            <button class="btn-outline u-s17" id="btn-prev-checkin" title="Atajo: Flecha Izquierda">◀</button>
+            <span id="review-queue-counter" class="u-s18">1 / 3</span>
+            <button class="btn-outline u-s17" id="btn-next-checkin" title="Atajo: Flecha Derecha">▶</button>
           </div>
         </div>
 
@@ -213,18 +205,18 @@
               <p>Verificá los 5 registros de la marcación (clic en cualquier foto para lupa/zoom) y confirmá el checklist del personal.</p>
             </div>
           </div>
-          <span style="font-size:0.75rem; color:var(--text-muted);">Atajos: <strong>[A]</strong> Aprobar · <strong>[R]</strong> Rechazar · <strong>[F]</strong> Nueva Foto · <strong>[←/→]</strong> Navegar</span>
+          <span class="u-s19">Atajos: <strong>[A]</strong> Aprobar · <strong>[R]</strong> Rechazar · <strong>[F]</strong> Nueva Foto · <strong>[←/→]</strong> Navegar</span>
         </div>
 
-        <!-- Grid Quíntuple (5 Tarjetas Simultáneas con Zoom - Screen 6.pdf) -->
+        <!-- Grid Quíntuple -->
         <div class="quintuple-grid" id="quintuple-cards-container"></div>
 
-        <!-- Checklist de Cumplimiento Dinámico + Motivos Rápidos (Screen 6.pdf) -->
+        <!-- Checklist de Cumplimiento Dinámico + Motivos Rápidos -->
         <div class="checklist-row-wrapper">
           <div class="checklist-box">
             <h4>
               <span>📋 Checklist de Cumplimiento</span>
-              <span id="checklist-summary-tag" style="font-size:0.75rem; color:var(--green-ok);">4/4 Verificados</span>
+              <span id="checklist-summary-tag" class="u-s20">4/4 Verificados</span>
             </h4>
             <div class="checklist-options">
               <label class="check-label">
@@ -247,7 +239,7 @@
           </div>
 
           <div class="quick-reasons-row">
-            <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">Motivos rápidos:</span>
+            <span class="u-s21">Motivos rápidos:</span>
             <button class="reason-chip" data-reason="Sin calzado de seguridad reglamentario">🥾 Sin calzado reglamentario</button>
             <button class="reason-chip" data-reason="Foto de credencial ilegible o desenfocada">🪪 Credencial ilegible</button>
             <button class="reason-chip" data-reason="Sin chaleco reflectivo ni distintivo visible">🦺 Sin chaleco reflectivo</button>
@@ -255,7 +247,7 @@
           </div>
         </div>
 
-        <!-- Barra de Acción Inferior Azul Marino con Contador 0/200 (Screen 6.pdf) -->
+        <!-- Barra de Acción Inferior Azul Marino con Contador 0/200 -->
         <div class="tray-bottom-bar">
           <button class="btn-approve-big" id="btn-approve-checkin">
             <strong>✓ APROBAR</strong>
@@ -285,9 +277,7 @@
         </div>
       </section>
 
-      <!-- ==================================================================
-           SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL
-           ================================================================== -->
+      <!-- Monitoreo de patrullaje y rondas en tiempo real -->
       <section class="view-container" id="view-rounds">
         <div class="section-header-row">
           <div class="section-title-group">
@@ -297,42 +287,42 @@
               <p>Seguimiento en vivo y control de checkpoints QR (clic en un guardia o punto para enfocar en el mapa)</p>
             </div>
           </div>
-          <div style="display:flex; gap:10px; align-items:center;">
+          <div class="u-s22">
             <input type="text" class="input-control" id="rounds-search-input" placeholder="🔍 Buscar guardia u objetivo..." />
           </div>
         </div>
 
-        <!-- 3 KPIs Interactivos de Rondas (Screen 7.pdf) -->
+        <!-- 3 KPIs Interactivos de Rondas -->
         <div class="kpi-row-3">
           <div class="kpi-card" data-round-filter="Completada">
             <div>
               <div class="kpi-label">Rondas Completadas</div>
               <div class="kpi-num" id="rounds-kpi-completed">0</div>
             </div>
-            <div class="blue-check-circle" style="background:#259c58; width:42px; height:42px;">✓</div>
+            <div class="blue-check-circle u-s23">✓</div>
           </div>
           <div class="kpi-card" data-round-filter="En Progreso">
             <div>
               <div class="kpi-label">Rondas En Curso</div>
               <div class="kpi-num" id="rounds-kpi-active">0</div>
             </div>
-            <span style="font-size:1.8rem; color:#2b7de9;">((•))</span>
+            <span class="u-s24">((•))</span>
           </div>
           <div class="kpi-card" data-round-filter="Alerta: Retraso">
             <div>
               <div class="kpi-label">Rondas Incompletas/Alertas</div>
               <div class="kpi-num" id="rounds-kpi-alerts">0</div>
             </div>
-            <span style="font-size:1.8rem; color:#d97706;">⚠️</span>
+            <span class="u-s25">⚠️</span>
           </div>
         </div>
 
-        <!-- Grid 3 Columnas: Mapa Casa de Pruebas | Tabla Rondas Activas | Detalle de Ronda (Screen 7.pdf) -->
+        <!-- Grid 3 Columnas: Mapa Casa de Pruebas | Tabla Rondas Activas | Detalle -->
         <div class="rounds-grid-3">
           <div class="white-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="u-s26">
               <h3 id="rounds-map-title">Casa de Pruebas</h3>
-              <button class="btn-outline" id="btn-reset-rounds-filter" style="padding:3px 8px; font-size:0.72rem;">Ver Todas</button>
+              <button class="btn-outline u-s27" id="btn-reset-rounds-filter">Ver Todas</button>
             </div>
             <div id="rounds-leaflet-map"></div>
           </div>
@@ -354,44 +344,42 @@
           </div>
 
           <div class="white-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="u-s26">
               <h3 id="round-detail-title">Detalle de Ronda</h3>
-              <span style="font-size:0.72rem; color:var(--primary-blue); font-weight:600;">Clic para marcar/ver</span>
+              <span class="u-s28">Clic para marcar/ver</span>
             </div>
             <div class="timeline-list" id="round-detail-timeline"></div>
           </div>
         </div>
       </section>
 
-      <!-- ==================================================================
-           SCREEN 8: GESTIÓN DE VIGILADORES Y LEGAJOS (PERSONAL - RF-10)
-           ================================================================== -->
+      <!-- Gestión de vigiladores y legajos -->
       <section class="view-container" id="view-personal">
         <div class="filter-bar">
-          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <input type="text" class="input-control" id="personal-search" placeholder="🔍 Buscar por nombre, legajo o DNI..." style="min-width:260px;" />
-            <label style="font-size:0.84rem; font-weight:600;">Objetivo:</label>
+          <div class="u-s29">
+            <input type="text" class="input-control u-s30" id="personal-search" placeholder="🔍 Buscar por nombre, legajo o DNI..." />
+            <label class="u-s31">Objetivo:</label>
             <select class="select-control" id="personal-filter-obj">
               <option value="TODOS">Todos</option>
               <option value="Casa de Pruebas">Casa de Pruebas</option>
             </select>
-            <label style="font-size:0.84rem; font-weight:600;">Estado:</label>
+            <label class="u-s31">Estado:</label>
             <select class="select-control" id="personal-filter-status">
               <option value="TODOS">Todos</option>
               <option value="Activo">Activos</option>
               <option value="Licencia">Licencia</option>
             </select>
           </div>
-          <div style="display:flex; gap:8px;">
+          <div class="u-s32">
             <button class="btn-blue" id="btn-autofill-me" title="Completa el formulario con tus datos para darte de alta en 1 clic">⚡ Cargar Mis Datos (Jheysmar Mendieta)</button>
             <button class="btn-green" id="btn-new-guard">+ Nuevo Vigilador</button>
           </div>
         </div>
 
         <div class="personal-split">
-          <!-- Tabla Izquierda (Screen 8.pdf - Clic en fila para editar) -->
+          <!-- Tabla Izquierda -->
           <div class="white-panel">
-            <div class="section-title-group" style="margin-bottom:6px;">
+            <div class="section-title-group u-s33">
               <div class="blue-check-circle">✓</div>
               <div>
                 <h2>Gestión de Vigiladores y Legajos</h2>
@@ -416,15 +404,15 @@
             </table>
           </div>
 
-          <!-- Formulario Lateral Derecho: Alta / Edición de Vigilador (Screen 8.pdf) -->
+          <!-- Formulario Lateral Derecho: Alta / Edición de Vigilador -->
           <div class="white-panel">
             <h3 id="personal-form-title">Alta / Edición de Vigilador</h3>
             <div class="form-group">
               <label>Foto de Legajo Patrón (Opcional / Subir desde PC)</label>
-              <input type="file" id="guard-photo-file-input" accept="image/*" style="display:none;" />
+              <input type="file" id="guard-photo-file-input" accept="image/*" class="u-s34" />
               <div class="upload-dropzone" id="guard-photo-dropzone">
-                <img id="guard-photo-preview" src="" alt="" style="display:none; width:76px; height:76px; border-radius:8px; object-fit:cover; margin:0 auto 6px auto;" />
-                <div id="guard-dropzone-icon" style="font-size:1.6rem; margin-bottom:4px;">📷</div>
+                <img id="guard-photo-preview" src="" alt="" class="u-s35" />
+                <div id="guard-dropzone-icon" class="u-s36">📷</div>
                 <span id="guard-dropzone-text">Arrastrá o hacé clic para subir tu foto de referencia para comparación biométrica.</span>
               </div>
             </div>
@@ -451,9 +439,9 @@
               </select>
             </div>
             <div class="form-group">
-              <label>Matriz de Asignaciones Multi-Objetivo (RF-10: Uno o más objetivos)</label>
-              <div style="display:flex; gap:10px; flex-wrap:wrap; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.78rem;">
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Casa de Pruebas" checked /> Casa de Pruebas</label>
+              <label>Objetivos asignados (uno o más)</label>
+              <div class="u-s37">
+                <label class="u-s38"><input type="checkbox" class="guard-multi-obj" value="Casa de Pruebas" checked /> Casa de Pruebas</label>
               </div>
             </div>
             <div class="form-group">
@@ -471,7 +459,7 @@
                 <option value="Licencia">Licencia</option>
               </select>
             </div>
-            <div style="display:flex; gap:10px; margin-top:8px;">
+            <div class="u-s39">
               <button class="btn-green" id="btn-save-guard">Guardar Vigilador</button>
               <button class="btn-outline" id="btn-cancel-guard">Limpiar</button>
             </div>
@@ -479,9 +467,7 @@
         </div>
       </section>
 
-      <!-- ==================================================================
-           SCREEN 9: GESTIÓN DE OBJETIVOS, GEOCERCAS Y PUNTOS QR (RF-10, RF-14)
-           ================================================================== -->
+      <!-- Gestión de objetivos, geocercas y puntos qr -->
       <section class="view-container" id="view-objectives">
         <div class="section-header-row">
           <div class="section-title-group">
@@ -491,8 +477,8 @@
               <p>Administración interactiva de predios, radio de geocerca en vivo y generador de láminas QR.</p>
             </div>
           </div>
-          <div style="display:flex; gap:8px; align-items:center;">
-            <label style="font-size:0.82rem; font-weight:600;">Seleccionar Objetivo:</label>
+          <div class="u-s40">
+            <label class="u-s41">Seleccionar Objetivo:</label>
             <select class="select-control" id="obj-selector-dropdown">
               <option value="OBJ-005">Casa de Pruebas (Manuel Láinez 2421, Boulogne)</option>
             </select>
@@ -500,7 +486,7 @@
         </div>
 
         <div class="objectives-top-grid">
-          <!-- Configuración del Objetivo (Screen 9.pdf) -->
+          <!-- Configuración del Objetivo -->
           <div class="white-panel">
             <h3>Configuración del Objetivo</h3>
             <div class="form-group">
@@ -517,23 +503,23 @@
             </div>
             <div class="form-group">
               <label>Radio de Tolerancia (<span id="obj-radius-live-label">200 metros</span>)</label>
-              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <input type="number" class="input-control" id="obj-input-radius" value="200" min="30" max="1000" style="width:110px;" />
+              <div class="u-s42">
+                <input type="number" class="input-control u-s43" id="obj-input-radius" value="200" min="30" max="1000" />
                 <div class="radius-stepper-group">
                   <button class="radius-step-btn" id="btn-radius-minus" type="button">−</button>
                   <button class="radius-step-btn" id="btn-radius-plus" type="button">+</button>
                 </div>
-                <input type="range" id="obj-radius-slider" min="50" max="600" step="10" value="200" style="flex:1; accent-color:#259c58;" />
+                <input type="range" id="obj-radius-slider" min="50" max="600" step="10" value="200" class="u-s44" />
                 <button class="btn-green" id="btn-save-objective">Guardar Cambios</button>
               </div>
             </div>
           </div>
 
-          <!-- Geocerca en Mapa Satelital (Screen 9.pdf) -->
+          <!-- Geocerca en Mapa Satelital -->
           <div class="white-panel">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="u-s26">
               <h3>Geocerca en Mapa Satelital</h3>
-              <button class="btn-outline" id="btn-toggle-map-layer" style="padding:4px 10px; font-size:0.75rem;">
+              <button class="btn-outline u-s45" id="btn-toggle-map-layer">
                 🛰️ Alternar Satélite / Callejero
               </button>
             </div>
@@ -541,20 +527,20 @@
           </div>
         </div>
 
-        <!-- Checkpoints y Puntos QR Asociados + Configuración de Rondas (RF-14 - Screen 9.pdf) -->
+        <!-- Checkpoints y Puntos QR Asociados + Configuración de Rondas -->
         <div class="white-panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div class="u-s46">
             <div>
               <h3>Checkpoints QR y Configuración de Rondas</h3>
-              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:0.8rem;">
+              <div class="u-s47">
                 <label><strong>Ventana Horaria de Ronda:</strong></label>
-                <input type="text" class="input-control" id="obj-round-window" value="02:00 a 03:00 hs" style="width:140px; padding:4px 8px;" />
+                <input type="text" class="input-control u-s48" id="obj-round-window" value="02:00 a 03:00 hs" />
                 <label><strong>Tolerancia de Horario:</strong></label>
-                <input type="number" class="input-control" id="obj-round-tolerance" value="15" min="5" max="60" style="width:70px; padding:4px 8px;" />
+                <input type="number" class="input-control u-s49" id="obj-round-tolerance" value="15" min="5" max="60" />
                 <span>minutos</span>
               </div>
             </div>
-            <div style="display:flex; gap:10px;">
+            <div class="u-s7">
               <button class="btn-blue" id="btn-add-checkpoint">+ Agregar Checkpoint</button>
               <button class="btn-dark" id="btn-print-qr">🖨️ Imprimir Láminas de Códigos QR</button>
             </div>
@@ -565,7 +551,7 @@
               <tr>
                 <th>Checkpoint</th>
                 <th>Código QR Estático</th>
-                <th style="text-align:right;">Acción</th>
+                <th class="u-s50">Acción</th>
               </tr>
             </thead>
             <tbody id="checkpoints-table-tbody"></tbody>
@@ -573,9 +559,7 @@
         </div>
       </section>
 
-      <!-- ==================================================================
-           SCREEN 10: REPORTES DE ASISTENCIA Y EXPORTACIÓN
-           ================================================================== -->
+      <!-- Reportes de asistencia y exportación -->
       <section class="view-container" id="view-reports">
         <div class="section-header-row">
           <div class="section-title-group">
@@ -585,7 +569,7 @@
               <p>Análisis de presentismo, cumplimiento de horarios y descargas de auditoría</p>
             </div>
           </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <div class="u-s51">
             <button class="btn-blue" id="btn-manual-exit-modal" title="Caso Borde Sección 6: Batería agotada en el móvil">
               ⚡ Registrar Salida Manual
             </button>
@@ -594,29 +578,29 @@
           </div>
         </div>
 
-        <!-- Filtros de Reporte (Screen 10.pdf) -->
+        <!-- Filtros de Reporte -->
         <div class="filter-bar">
-          <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+          <div class="u-s52">
             <div class="form-group">
               <label>Selector de Fechas</label>
-              <input type="text" class="input-control" id="report-filter-date" value="01/10/2026 - 23/10/2026" style="min-width:200px;" />
+              <input type="text" class="input-control u-s53" id="report-filter-date" value="01/10/2026 - 23/10/2026" />
             </div>
             <div class="form-group">
               <label>Objetivo</label>
-              <select class="select-control" id="report-filter-obj" style="min-width:170px;">
+              <select class="select-control u-s54" id="report-filter-obj">
                 <option value="TODOS">Todos</option>
                 <option value="Casa de Pruebas">Casa de Pruebas</option>
               </select>
             </div>
             <div class="form-group">
               <label>Vigilador</label>
-              <select class="select-control" id="report-filter-guard" style="min-width:170px;">
+              <select class="select-control u-s54" id="report-filter-guard">
                 <option value="TODOS">Todos</option>
               </select>
             </div>
             <div class="form-group">
               <label>Estado</label>
-              <select class="select-control" id="report-filter-status" style="min-width:150px;">
+              <select class="select-control u-s55" id="report-filter-status">
                 <option value="TODOS">Todos los estados</option>
                 <option value="Aprobado">Aprobado</option>
                 <option value="Tardanza">Tardanza</option>
@@ -627,39 +611,39 @@
           </div>
         </div>
 
-        <!-- 4 KPIs Interactivos de Reportes (Screen 10.pdf) -->
+        <!-- 4 KPIs Interactivos de Reportes -->
         <div class="kpi-row-4">
           <div class="kpi-card" data-report-status="TODOS">
             <div>
               <div class="kpi-label">Total Horas Trabajadas</div>
               <div class="kpi-num" id="report-kpi-hours">0 hs</div>
             </div>
-            <span style="font-size:1.6rem;">🕒</span>
+            <span class="u-s56">🕒</span>
           </div>
           <div class="kpi-card" data-report-status="Tardanza">
             <div>
               <div class="kpi-label">Tardanzas</div>
-              <div class="kpi-num" id="report-kpi-late" style="color:#d97706;">0</div>
+              <div class="kpi-num u-s57" id="report-kpi-late">0</div>
             </div>
-            <span style="font-size:1.6rem; color:#d97706;">⚠️</span>
+            <span class="u-s58">⚠️</span>
           </div>
           <div class="kpi-card" data-report-status="Ausente">
             <div>
               <div class="kpi-label">Ausencias</div>
-              <div class="kpi-num" id="report-kpi-absent" style="color:#b91c1c;">0</div>
+              <div class="kpi-num u-s59" id="report-kpi-absent">0</div>
             </div>
-            <span style="font-size:1.6rem; color:#b91c1c;">🔕</span>
+            <span class="u-s60">🔕</span>
           </div>
           <div class="kpi-card" data-report-status="Rechazado">
             <div>
               <div class="kpi-label">Marcaciones Rechazadas</div>
-              <div class="kpi-num" id="report-kpi-rejected" style="color:#991b1b;">0</div>
+              <div class="kpi-num u-s61" id="report-kpi-rejected">0</div>
             </div>
-            <span style="font-size:1.6rem; color:#991b1b;">✖️</span>
+            <span class="u-s62">✖️</span>
           </div>
         </div>
 
-        <!-- Tabla Historial de Marcaciones y Auditoría (Screen 10.pdf) -->
+        <!-- Tabla Historial de Marcaciones y Auditoría -->
         <div class="white-panel">
           <h3>Historial de Marcaciones y Auditoría (Clic en una fila para ver acta completa)</h3>
           <table class="sg-table">
@@ -680,9 +664,7 @@
         </div>
       </section>
 
-      <!-- ==================================================================
-           VISTA CONFIGURACIÓN: CONEXIÓN BASE DE DATOS SUPABASE POSTGRESQL
-           ================================================================== -->
+      <!-- Vista configuración: conexión base de datos supabase postgresql -->
       <section class="view-container" id="view-config">
         <div class="section-header-row">
           <div class="section-title-group">
@@ -706,7 +688,7 @@
               <label>Supabase Publishable / Anon Key</label>
               <input type="text" class="input-control" id="cfg-supabase-key" />
             </div>
-            <div style="display:flex; gap:10px; margin-top:10px;">
+            <div class="u-s63">
               <button class="btn-green" id="btn-save-supabase-cfg">Guardar y Reconectar</button>
               <button class="btn-blue" id="btn-push-seed-supabase">Sincronizar Legajos a Supabase</button>
             </div>
@@ -714,7 +696,7 @@
 
           <div class="white-panel">
             <h3>Estado del sistema</h3>
-            <p style="font-size:0.85rem; color:var(--text-body); line-height:1.6;">
+            <p class="u-s64">
               • <strong>Base de datos:</strong> Supabase (PostgreSQL).<br/>
               • <strong>App móvil:</strong> funciona sin conexión y envía los registros al recuperar señal.<br/>
               • <strong>Horario:</strong> cada fichaje usa la hora del servidor para evitar fraudes.
@@ -725,9 +707,7 @@
     </div>
   </div>
 
-  <!-- ======================================================================
-       MODAL INTERACTIVO MULTIPROPÓSITO (LUPA ZOOM, BIOMETRÍA, LÁMINAS QR)
-       ====================================================================== -->
+  <!-- Modal interactivo multipropósito (lupa zoom, biometría, láminas qr) -->
   <div class="modal-backdrop" id="app-modal-backdrop">
     <div class="modal-window">
       <div class="modal-header">
@@ -739,11 +719,11 @@
   </div>
 
   <!-- Contenedor de Notificaciones Toast en Vivo -->
-  <div id="live-toast-container" style="position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:10px;"></div>
+  <div id="live-toast-container" class="u-s65"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="js/app.js"></script>
+  <script src="/js/app.js"></script>
 </body>
 </html>
