@@ -74,29 +74,14 @@ function createEvidenceSvgDataUri(kind, nameText = 'Juan Perez', legajoText = '4
 }
 
 function generateQrSvgMarkup(codeText) {
-  let seed = 0;
-  for (let i = 0; i < codeText.length; i++) {
-    seed = (seed * 31 + codeText.charCodeAt(i)) % 9973;
+  if (typeof qrcode === 'function') {
+    const qr = qrcode(0, 'M');
+    qr.addData(String(codeText));
+    qr.make();
+    const svg = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+    return svg.replace('<svg ', '<svg width="130" height="130" style="background:#fff;border-radius:6px" ');
   }
-  let cells = '';
-  for (let r = 0; r < 9; r++) {
-    for (let c = 0; c < 9; c++) {
-      const isCorner = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
-      if (!isCorner && ((r * 13 + c * 7 + seed) % 3 === 0)) {
-        cells += `<rect x="${20 + c * 10}" y="${20 + r * 10}" width="9" height="9" fill="#0f172a"/>`;
-      }
-    }
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="120" height="120">
-    <rect width="130" height="130" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
-    <rect x="18" y="18" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/>
-    <rect x="26" y="26" width="12" height="12" fill="#0f172a"/>
-    <rect x="84" y="18" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/>
-    <rect x="92" y="26" width="12" height="12" fill="#0f172a"/>
-    <rect x="18" y="84" width="28" height="28" fill="none" stroke="#0f172a" stroke-width="5"/>
-    <rect x="26" y="92" width="12" height="12" fill="#0f172a"/>
-    ${cells}
-  </svg>`;
+  return `<div style="width:130px;height:130px;display:flex;align-items:center;justify-content:center;border:1px dashed #94a3b8;font-size:11px;text-align:center;color:#64748b">No se pudo cargar el generador de QR (revisá tu conexión)</div>`;
 }
 
 const INITIAL_STORE = {
@@ -106,49 +91,23 @@ const INITIAL_STORE = {
   activeRounds: [],
   guards: [],
   objectivesCatalog: {
-    'OBJ-001': {
-      id: 'OBJ-001',
-      name: 'Planta Zárate',
-      address: 'Ruta Nacional 9, Km 84, Zárate, Buenos Aires',
-      lat: -34.09845,
-      lng: -59.02847,
-      radius: 200,
+    'OBJ-005': {
+      id: 'OBJ-005',
+      name: 'Casa de Pruebas',
+      address: 'Manuel Láinez 2421, Boulogne, Buenos Aires',
+      lat: -34.5031051,
+      lng: -58.5792146,
+      radius: 60,
       checkpoints: [
-        { id: '01', name: '01 - Portón Norte', qr: 'QR-ZAR-01' },
-        { id: '02', name: '02 - Depósito', qr: 'QR-ZAR-02' },
-        { id: '03', name: '03 - Subsuelo', qr: 'QR-ZAR-03' },
-        { id: '04', name: '04 - Perímetro Este', qr: 'QR-ZAR-04' },
-        { id: '05', name: '05 - Estacionamiento', qr: 'QR-ZAR-05' }
-      ]
-    },
-    'OBJ-002': {
-      id: 'OBJ-002',
-      name: 'Oficina central',
-      address: 'Av. Leandro N. Alem 855, Retiro, CABA',
-      lat: -34.5962,
-      lng: -58.3712,
-      radius: 120,
-      checkpoints: [
-        { id: '01', name: '01 - Hall Principal', qr: 'QR-OFC-01' },
-        { id: '02', name: '02 - Subsuelo Cocheras', qr: 'QR-OFC-02' },
-        { id: '03', name: '03 - Terraza Técnica', qr: 'QR-OFC-03' }
-      ]
-    },
-    'OBJ-003': {
-      id: 'OBJ-003',
-      name: 'Planta Campana',
-      address: 'Ruta 6 Km 4.5, Campana, Buenos Aires',
-      lat: -34.1685,
-      lng: -58.9592,
-      radius: 180,
-      checkpoints: [
-        { id: '01', name: '01 - Báscula de Camiones', qr: 'QR-CAM-01' },
-        { id: '02', name: '02 - Nave de Procesos', qr: 'QR-CAM-02' },
-        { id: '03', name: '03 - Cerco Perimetral Sur', qr: 'QR-CAM-03' }
+        { id: '01', name: '01 - Puerta principal', qr: 'QR-CASA-01' },
+        { id: '02', name: '02 - Living', qr: 'QR-CASA-02' },
+        { id: '03', name: '03 - Cocina', qr: 'QR-CASA-03' },
+        { id: '04', name: '04 - Patio', qr: 'QR-CASA-04' },
+        { id: '05', name: '05 - Portón', qr: 'QR-CASA-05' }
       ]
     }
   },
-  selectedObjectiveId: 'OBJ-001',
+  selectedObjectiveId: 'OBJ-005',
   reportsHistory: []
 };
 
@@ -175,11 +134,36 @@ function loadStore() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed.objectivesCatalog) return parsed;
+      if (parsed.objectivesCatalog) {
+        // Migración: pasar a la configuración de pruebas "Casa de Pruebas"
+        if (!parsed.objectivesCatalog['OBJ-005']) {
+          parsed.objectivesCatalog = JSON.parse(JSON.stringify(INITIAL_STORE.objectivesCatalog));
+          parsed.selectedObjectiveId = 'OBJ-005';
+          parsed.activeRounds = [];
+          (parsed.guards || []).forEach(g => { g.objective = 'Casa de Pruebas'; });
+        }
+        return parsed;
+      }
     }
   } catch (_) {}
   localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STORE));
   return JSON.parse(JSON.stringify(INITIAL_STORE));
+}
+
+function buildRoundCheckpoints(objName) {
+  const catalog = Object.values(store.objectivesCatalog || {});
+  const obj = catalog.find(o => o.name === objName) || catalog[0];
+  if (!obj) return [];
+  return obj.checkpoints.map(cp => ({
+    name: cp.name,
+    qr: cp.qr,
+    time: 'Pendiente',
+    gps: '--',
+    lat: obj.lat,
+    lng: obj.lng,
+    done: false,
+    offline: false
+  }));
 }
 
 function ensureRoundForGuard(guardObj) {
@@ -187,7 +171,7 @@ function ensureRoundForGuard(guardObj) {
   const exists = store.activeRounds.find(r => r.legajo === guardObj.legajo || r.guardName === guardObj.fullName);
   if (exists) {
     exists.guardName = guardObj.fullName;
-    exists.objective = guardObj.objective || 'Planta Zárate';
+    exists.objective = guardObj.objective || 'Casa de Pruebas';
     exists.schedule = (guardObj.shift || '22:00 a 06:00').replace(/.*\((.*)\).*/, '$1');
     return;
   }
@@ -195,18 +179,12 @@ function ensureRoundForGuard(guardObj) {
     id: 'RND-' + guardObj.legajo,
     legajo: guardObj.legajo,
     guardName: guardObj.fullName,
-    objective: guardObj.objective || 'Planta Zárate',
+    objective: guardObj.objective || 'Casa de Pruebas',
     schedule: (guardObj.shift || '22:00 a 06:00').replace(/.*\((.*)\).*/, '$1'),
-    progress: '0 / 5 puntos',
+    progress: `0 / ${buildRoundCheckpoints(guardObj.objective).length} puntos`,
     statusLabel: 'En Progreso',
     statusClass: 'blue',
-    checkpoints: [
-      { name: 'Check 1: Entrada Principal', time: 'Pendiente', gps: '--', lat: -34.0992, lng: -59.0286, done: false, offline: false },
-      { name: 'Check 2: Depósito Norte', time: 'Pendiente', gps: '--', lat: -34.0987, lng: -59.0298, done: false, offline: false },
-      { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', lat: -34.0978, lng: -59.0294, done: false, offline: false },
-      { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', lat: -34.0981, lng: -59.0273, done: false, offline: false },
-      { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false, offline: false }
-    ]
+    checkpoints: buildRoundCheckpoints(guardObj.objective)
   });
 }
 
@@ -321,6 +299,8 @@ function updateBadges() {
       }
     }
   });
+  const objCountEl = document.getElementById('home-kpi-objectives');
+  if (objCountEl) objCountEl.textContent = Object.keys(store.objectivesCatalog || {}).length;
   const guardsCountEl = document.getElementById('home-kpi-guards');
   if (guardsCountEl) guardsCountEl.textContent = store.guards.length;
 }
@@ -361,128 +341,25 @@ function initNavigation() {
 }
 
 function initTopbarMenus() {
-  const simBtn = document.getElementById('btn-toggle-sim-menu');
-  const simMenu = document.getElementById('sim-menu-popover');
+  document.getElementById('btn-topbar-logout')?.addEventListener('click', async () => {
+    try { await fetch('/api/logout', { method: 'POST' }); } catch (_) {}
+    location.href = '/login';
+  });
+
   const bellBtn = document.getElementById('btn-notif-bell');
   const notifDrawer = document.getElementById('notif-drawer');
 
-  simBtn?.addEventListener('click', e => {
-    e.stopPropagation();
-    notifDrawer?.classList.remove('open');
-    simMenu?.classList.toggle('open');
-  });
-
   bellBtn?.addEventListener('click', e => {
     e.stopPropagation();
-    simMenu?.classList.remove('open');
     notifDrawer?.classList.toggle('open');
   });
 
   document.addEventListener('click', () => {
-    simMenu?.classList.remove('open');
     notifDrawer?.classList.remove('open');
   });
 
   notifDrawer?.addEventListener('click', e => e.stopPropagation());
 
-  document.querySelectorAll('[data-sim-type]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const scenario = btn.getAttribute('data-sim-type');
-      simMenu?.classList.remove('open');
-      triggerSimulatedScenario(scenario);
-    });
-  });
-
-  document.getElementById('btn-topbar-logout')?.addEventListener('click', () => {
-    showLiveToast('🔒 Sesión de Supervisor protegida y auditada en Planta Zárate.', '#1e3a5f');
-  });
-}
-
-function triggerSimulatedScenario(scenario) {
-  const nowStr = new Date().toTimeString().slice(0, 5) + ' hs';
-
-  if (store.guards.length === 0) {
-    document.querySelector('[data-target="view-personal"]')?.click();
-    showLiveToast('👤 Primero date de alta con tus propios datos en Personal (Screen 8).', '#1d4ed8');
-    return;
-  }
-
-  const activeGuard = store.guards[0];
-  ensureRoundForGuard(activeGuard);
-
-  if (scenario === 'qr') {
-    document.querySelector('[data-target="view-rounds"]')?.click();
-    setTimeout(() => advanceNextPatrolCheckpoint(), 250);
-    return;
-  }
-
-  const baseShift = (activeGuard.shift || '22:00 a 06:00').replace(/.*\((.*)\).*/, '$1');
-  let newItem = {
-    id: 'CHK-' + Math.floor(1000 + Math.random() * 9000),
-    guid: crypto.randomUUID ? crypto.randomUUID() : 'guid-' + Date.now(),
-    legajo: activeGuard.legajo,
-    guardName: activeGuard.fullName,
-    objectiveName: activeGuard.objective || 'Planta Zárate',
-    shift: baseShift,
-    time: nowStr,
-    gpsOk: true,
-    gpsLabel: 'GPS: En rango (OK) ✓',
-    faceMatch: 96,
-    torsoOk: true,
-    badgeOcrOk: true,
-    bootsOk: true,
-    photoRef: activeGuard.customPhoto || '',
-    notes: 'Fichaje de entrada con 4 fotos capturadas en vivo desde el APK Android.'
-  };
-
-  if (scenario === 'epp') {
-    newItem.bootsOk = false;
-    newItem.notes = 'Alerta precalificación IA: Calzado deportivo detectado en lugar de borceguíes reglamentarios.';
-  } else if (scenario === 'gps') {
-    newItem.gpsOk = false;
-    newItem.gpsLabel = 'GPS: Fuera de Radio (215m) ⚠';
-    newItem.notes = 'Fichaje realizado a 215m del radio asignado por corte en calle de ingreso.';
-  } else if (scenario === 'offline') {
-    newItem.time = nowStr + ' (Offline Sync)';
-    newItem.gpsLabel = 'GPS: Bajo Techo / Subsuelo ✓';
-    newItem.notes = 'Almacenado en SQLite encriptado en subsuelo y subido al detectar señal 4G (Monotonic Clock).';
-  }
-
-  store.pendingCheckins.unshift(newItem);
-  store.pendingQueueIndex = 0;
-  saveStore();
-  renderAll();
-  document.querySelector('[data-target="view-review"]')?.click();
-  showLiveToast(`📲 Nuevo fichaje recibido de ${newItem.guardName} (${newItem.objectiveName})`, newItem.bootsOk && newItem.gpsOk ? '#15803d' : '#d97706');
-
-  const { url, key } = getSupabaseConfig();
-  if (url && key) {
-    fetch(`${url}/rest/v1/checkins?on_conflict=guid`, {
-      method: 'POST',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=minimal'
-      },
-      body: JSON.stringify({
-        id: newItem.id,
-        guid: newItem.guid,
-        legajo: newItem.legajo,
-        guard_name: newItem.guardName,
-        objective_id: 'OBJ-001',
-        objective_name: newItem.objectiveName,
-        shift: newItem.shift,
-        type: 'ENTRADA',
-        timestamp_ntp: new Date().toISOString().slice(0, 19).replace('T', ' '),
-        within_geofence: newItem.gpsOk,
-        boots_compliance: newItem.bootsOk,
-        photo_ref: newItem.photoRef || '',
-        notes: newItem.notes,
-        review_status: 'PENDIENTE'
-      })
-    }).catch(() => {});
-  }
 }
 
 function renderNotifDrawer() {
@@ -506,7 +383,7 @@ function initNtpClock() {
   const tick = () => {
     const now = new Date();
     if (el) {
-      el.textContent = `🕒 Reloj NTP Securizado: ${now.toLocaleTimeString('es-AR')} hs`;
+      el.textContent = `🕒 ${now.toLocaleTimeString('es-AR')} hs`;
     }
   };
   tick();
@@ -520,7 +397,7 @@ function renderHomeSyncList() {
   if (recent.length === 0) {
     container.innerHTML = `
       <div style="padding:16px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1; color:#64748b; text-align:center;">
-        Aún no hay marcaciones registradas. Primero date de alta en <strong>Personal (Screen 8)</strong> y luego inicia sesión en el <strong>APK Android</strong> con tu Legajo y Contraseña.
+        Aún no hay marcaciones registradas. Primero date de alta en <strong>Personal</strong> y luego inicia sesión en el <strong>APK Android</strong> con tu Legajo y Contraseña.
       </div>
     `;
     return;
@@ -573,12 +450,12 @@ function renderScreen6ReviewTray() {
 
   if (store.pendingCheckins.length === 0) {
     if (chipsContainer) chipsContainer.innerHTML = '';
-    strip.innerHTML = `<strong>🎉 No hay marcaciones pendientes en la bandeja quíntuple.</strong>`;
+    strip.innerHTML = `<strong>🎉 No hay marcaciones pendientes en la bandeja de revisión.</strong>`;
     if (counter) counter.textContent = `0 / 0`;
     grid.innerHTML = `
       <div class="white-panel" style="grid-column: span 5; text-align:center; padding:42px;">
-        <h3>Bandeja Quíntuple al Día</h3>
-        <p style="color:#64748b; margin-top:6px;">Todos los fichajes fueron auditados. Usa el botón superior "📱 Simular Evento del Celular" o ficha desde el APK Android.</p>
+        <h3>Todo al día</h3>
+        <p style="color:#64748b; margin-top:6px;">Todos los fichajes fueron revisados. Cuando un vigilador fiche desde la app, aparecerá acá.</p>
       </div>
     `;
     return;
@@ -586,8 +463,8 @@ function renderScreen6ReviewTray() {
 
   // RF-05: Precalificación Automática - Priorizar fichajes con alertas de biometría, OCR, calzado o geocerca
   store.pendingCheckins.sort((a, b) => {
-    const scoreA = (!a.gpsOk ? 2 : 0) + (!a.bootsOk ? 2 : 0) + ((a.faceMatch || 95) < 90 ? 3 : 0);
-    const scoreB = (!b.gpsOk ? 2 : 0) + (!b.bootsOk ? 2 : 0) + ((b.faceMatch || 95) < 90 ? 3 : 0);
+    const scoreA = (!a.gpsOk ? 2 : 0) + (!a.bootsOk ? 2 : 0) + ((a.faceMatch ?? 100) < 90 ? 3 : 0);
+    const scoreB = (!b.gpsOk ? 2 : 0) + (!b.bootsOk ? 2 : 0) + ((b.faceMatch ?? 100) < 90 ? 3 : 0);
     return scoreB - scoreA;
   });
 
@@ -598,11 +475,11 @@ function renderScreen6ReviewTray() {
   // Renderizar chips rápidos de cola con etiqueta RF-05 si requiere atención prioritaria
   if (chipsContainer) {
     chipsContainer.innerHTML = store.pendingCheckins.map((q, idx) => {
-      const isPriority = !q.gpsOk || !q.bootsOk || (q.faceMatch || 95) < 90;
+      const isPriority = !q.gpsOk || !q.bootsOk || (q.faceMatch ?? 100) < 90;
       return `
         <div class="queue-chip ${idx === store.pendingQueueIndex ? 'active' : ''}" data-queue-idx="${idx}">
           <span class="chip-dot ${isPriority ? 'warn' : ''}"></span>
-          <span>#${q.legajo} ${q.guardName} (${q.time}) ${isPriority ? '⚡ Prioridad RF-05' : ''}</span>
+          <span>#${q.legajo} ${q.guardName} (${q.time}) ${isPriority ? '⚡ Prioridad' : ''}</span>
         </div>
       `;
     }).join('');
@@ -650,12 +527,12 @@ function renderScreen6ReviewTray() {
     {
       num: '2',
       title: 'Foto 1: Rostro',
-      sub: `(Match Facial: ${item.faceMatch}%)`,
-      pill: '✓ Coincide',
-      pillClass: '',
+      sub: item.faceMatch != null ? `(Match Facial: ${item.faceMatch}%)` : '(Comparar a ojo con la foto del legajo)',
+      pill: item.faceMatch != null ? (item.faceMatch >= 85 ? '✓ Coincide' : '⚠ Revisar') : 'Revisión manual',
+      pillClass: item.faceMatch != null && item.faceMatch < 85 ? 'warn' : '',
       img: item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo),
-      desc: 'Detección facial completada.',
-      highlight: `Match: ${item.faceMatch}%`
+      desc: item.faceMatch != null ? 'Detección facial completada.' : 'Sin comparación automática: verificá que sea la misma persona.',
+      highlight: item.faceMatch != null ? `Match: ${item.faceMatch}%` : ''
     },
     {
       num: '3',
@@ -721,7 +598,7 @@ function renderScreen6ReviewTray() {
 
   document.getElementById('chk-identidad').checked = true;
   document.getElementById('chk-uniforme').checked = item.torsoOk !== false;
-  document.getElementById('chk-credencial').checked = item.badgeOcrOk !== false;
+  document.getElementById('chk-credencial').checked = item.badgeOcrOk === true;
   document.getElementById('chk-calzado').checked = item.bootsOk !== false;
   syncChecklistVisualState();
 }
@@ -744,7 +621,7 @@ function openPhotoInspectorModal(title, imgSrc, item) {
         <img id="zoom-target-img" src="${imgSrc}" style="max-height:100%; max-width:100%; transition:transform 0.25s ease; cursor:grab;" />
       </div>
       <div style="padding:10px 14px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:0.82rem;">
-        <strong>Observaciones del vigilador en el móvil (RF-06):</strong> ${item.notes || 'Sin observaciones.'}
+        <strong>Observaciones del vigilador en el móvil:</strong> ${item.notes || 'Sin observaciones.'}
       </div>
     `
   );
@@ -831,7 +708,7 @@ function initReviewTrayActions() {
     const refImg = item.photoRef || createEvidenceSvgDataUri('ref', item.guardName, item.legajo);
     const faceImg = item.photoFace || createEvidenceSvgDataUri('face', item.guardName, item.legajo);
     openModal(
-      `👥 Comparación Biométrica: ${item.guardName} (Match: ${item.faceMatch}%)`,
+      `👥 Comparación de rostro: ${item.guardName}${item.faceMatch != null ? ` (Match: ${item.faceMatch}%)` : ''}`,
       `
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
           <div style="text-align:center; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0;">
@@ -843,9 +720,9 @@ function initReviewTrayActions() {
             <img src="${faceImg}" style="width:100%; height:260px; object-fit:cover; border-radius:8px;" />
           </div>
         </div>
-        <div style="text-align:center; padding:10px; background:#dcfce7; color:#15803d; border-radius:8px; font-weight:700;">
-          ✓ Coincidencia Biométrica Verificada: ${item.faceMatch}% (Umbral mínimo requerido: 85%)
-        </div>
+        ${item.faceMatch != null
+          ? `<div style="text-align:center; padding:10px; background:${item.faceMatch >= 85 ? '#dcfce7' : '#fef3c7'}; color:${item.faceMatch >= 85 ? '#15803d' : '#92400e'}; border-radius:8px; font-weight:700;">Coincidencia: ${item.faceMatch}% (mínimo requerido: 85%)</div>`
+          : `<div style="text-align:center; padding:10px; background:#eff6ff; color:#1e40af; border-radius:8px; font-weight:700;">Comparación manual: confirmá que ambas fotos sean de la misma persona.</div>`}
       `
     );
   });
@@ -959,55 +836,10 @@ function initRoundsActions() {
     document.querySelectorAll('[data-round-filter]').forEach(c => c.classList.remove('active-filter'));
     renderScreen7Rounds();
     if (roundsMap) {
-      roundsMap.setView([-34.0982, -59.0286], 16, { animate: true });
+      roundsMap.setView([getActiveObjective().lat, getActiveObjective().lng], 18, { animate: true });
     }
   });
 
-  document.getElementById('btn-advance-round-live')?.addEventListener('click', () => {
-    advanceNextPatrolCheckpoint();
-  });
-}
-
-function advanceNextPatrolCheckpoint() {
-  const activeRound = store.activeRounds[selectedRoundIndex] || store.activeRounds[0];
-  if (!activeRound) return;
-  const nextPending = activeRound.checkpoints.find(c => !c.done);
-  const nowShort = new Date().toTimeString().slice(0, 5) + ' hs';
-
-  if (nextPending) {
-    nextPending.done = true;
-    nextPending.time = nowShort;
-    nextPending.gps = 'GPS: OK';
-    const doneCount = activeRound.checkpoints.filter(c => c.done).length;
-    activeRound.progress = `${doneCount} / ${activeRound.checkpoints.length} puntos`;
-    if (doneCount === activeRound.checkpoints.length) {
-      activeRound.statusLabel = 'Completada';
-      activeRound.statusClass = 'green';
-    } else {
-      activeRound.statusLabel = 'En Progreso';
-      activeRound.statusClass = 'blue';
-    }
-    saveStore();
-    renderScreen7Rounds();
-    refreshRoundsMapMarkers(activeRound);
-    showLiveToast(`📍 ${activeRound.guardName} escaneó "${nextPending.name}" (${nowShort})`, '#15803d');
-  } else {
-    // Reiniciar el último punto para volver a demostrar
-    activeRound.checkpoints.forEach((c, idx) => {
-      if (idx >= 3) {
-        c.done = false;
-        c.time = 'Pendiente';
-        c.gps = '--';
-      }
-    });
-    activeRound.progress = `3 / ${activeRound.checkpoints.length} puntos`;
-    activeRound.statusLabel = 'En Progreso';
-    activeRound.statusClass = 'blue';
-    saveStore();
-    renderScreen7Rounds();
-    refreshRoundsMapMarkers(activeRound);
-    showLiveToast(`🔄 Ronda de ${activeRound.guardName} lista para nuevos escaneos en vivo.`, '#1d4ed8');
-  }
 }
 
 function renderScreen7Rounds() {
@@ -1039,7 +871,7 @@ function renderScreen7Rounds() {
     tbody.innerHTML = `
       <tr>
         <td colspan="5" style="text-align:center; padding:24px; color:#64748b;">
-          No hay rondas activas. Date de alta en <strong>Personal (Screen 8)</strong> para habilitar tu ronda QR.
+          No hay rondas activas. Date de alta en <strong>Personal</strong> para habilitar tu ronda QR.
         </td>
       </tr>
     `;
@@ -1121,20 +953,15 @@ function initOrRefreshRoundsMap() {
   const el = document.getElementById('rounds-leaflet-map');
   if (!el || typeof L === 'undefined') return;
 
+  const fbObj = getActiveObjective();
   const fallbackRound = {
     guardName: 'Sin asignar',
-    objective: 'Planta Zárate',
-    checkpoints: [
-      { name: 'Check 1: Entrada Principal', time: 'Pendiente', gps: '--', lat: -34.0992, lng: -59.0286, done: false },
-      { name: 'Check 2: Depósito Norte', time: 'Pendiente', gps: '--', lat: -34.0987, lng: -59.0298, done: false },
-      { name: 'Check 3: Perímetro Este', time: 'Pendiente', gps: '--', lat: -34.0978, lng: -59.0294, done: false },
-      { name: 'Check 4: Sala de Máquinas', time: 'Pendiente', gps: '--', lat: -34.0981, lng: -59.0273, done: false },
-      { name: 'Check 5: Portón Trasero', time: 'Pendiente', gps: '--', lat: -34.0971, lng: -59.0285, done: false }
-    ]
+    objective: fbObj.name,
+    checkpoints: buildRoundCheckpoints(fbObj.name)
   };
 
   if (!roundsMap) {
-    roundsMap = L.map('rounds-leaflet-map').setView([-34.0982, -59.0286], 16);
+    roundsMap = L.map('rounds-leaflet-map').setView([getActiveObjective().lat, getActiveObjective().lng], 18);
     L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       {
@@ -1156,9 +983,9 @@ function refreshRoundsMapMarkers(roundObj) {
   roundsMarkers = [];
 
   const titleEl = document.getElementById('rounds-map-title');
-  if (titleEl) titleEl.textContent = roundObj.objective || 'Planta Zárate';
+  if (titleEl) titleEl.textContent = roundObj.objective || 'Casa de Pruebas';
 
-  const pts = roundObj.checkpoints.map(c => [c.lat || -34.09845, c.lng || -59.02847]);
+  const pts = roundObj.checkpoints.map(c => [c.lat || getActiveObjective().lat, c.lng || getActiveObjective().lng]);
   const poly = L.polyline(pts, { color: '#2b7de9', weight: 3.5, dashArray: '7, 6' }).addTo(roundsMap);
   roundsMarkers.push(poly);
 
@@ -1180,7 +1007,7 @@ function refreshRoundsMapMarkers(roundObj) {
       iconAnchor: [13, 13]
     });
 
-    const marker = L.marker([cp.lat || -34.09845, cp.lng || -59.02847], { icon: divIcon })
+    const marker = L.marker([cp.lat || getActiveObjective().lat, cp.lng || getActiveObjective().lng], { icon: divIcon })
       .addTo(roundsMap)
       .bindPopup(`<strong>${cp.name}</strong><br/>Guardia: ${roundObj.guardName}<br/>Estado: ${cp.time} (${cp.gps})`);
     roundsMarkers.push(marker);
@@ -1318,7 +1145,7 @@ function initPersonalActions() {
     document.getElementById('form-guard-dni').value = '42.100.200';
     const pwdEl = document.getElementById('form-guard-password');
     if (pwdEl) pwdEl.value = '123456';
-    document.getElementById('form-guard-objective').value = 'Planta Zárate';
+    document.getElementById('form-guard-objective').value = 'Casa de Pruebas';
     document.getElementById('form-guard-shift').value = 'Nocturno (22:00 a 06:00)';
     document.getElementById('form-guard-status').value = 'Activo';
     if (!uploadedGuardPhotoDataUri) {
@@ -1338,7 +1165,7 @@ function initPersonalActions() {
     const legajo = document.getElementById('form-guard-legajo')?.value.trim();
     const dni = document.getElementById('form-guard-dni')?.value.trim();
     const password = document.getElementById('form-guard-password')?.value.trim() || '123456';
-    const objective = document.getElementById('form-guard-objective')?.value || 'Planta Zárate';
+    const objective = document.getElementById('form-guard-objective')?.value || 'Casa de Pruebas';
     const shift = document.getElementById('form-guard-shift')?.value || 'Nocturno (22:00 a 06:00)';
     const status = document.getElementById('form-guard-status')?.value || 'Activo';
 
@@ -1399,8 +1226,8 @@ function clearGuardForm() {
 // SCREEN 9: GESTIÓN DE OBJETIVOS, GEOCERCAS Y PUNTOS QR
 // ============================================================================
 function getActiveObjective() {
-  const id = store.selectedObjectiveId || 'OBJ-001';
-  return store.objectivesCatalog[id] || store.objectivesCatalog['OBJ-001'];
+  const id = store.selectedObjectiveId || 'OBJ-005';
+  return store.objectivesCatalog[id] || Object.values(store.objectivesCatalog)[0];
 }
 
 function renderScreen9Objectives() {
@@ -1552,7 +1379,7 @@ function initObjectivesActions() {
       `🖨️ Láminas Oficiales de Códigos QR — ${obj.name}`,
       `
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:0.84rem; color:#334155;">Listos para imprimir y fijar en los sectores estratégicos del objetivo (RF-13 / RF-14):</span>
+          <span style="font-size:0.84rem; color:#334155;">Listos para imprimir y fijar en los sectores estratégicos del objetivo:</span>
           <button class="btn-green" onclick="window.print()">🖨️ Imprimir Ahora</button>
         </div>
         <div class="qr-sheet-grid">${cardsHtml}</div>
@@ -1643,7 +1470,7 @@ function renderScreen10Reports() {
     tbody.innerHTML = `
       <tr>
         <td colspan="8" style="text-align:center; padding:28px; color:#64748b;">
-          No hay marcaciones auditadas todavía. Cuando apruebes o rechaces tus fichajes en la <strong>Bandeja Quíntuple (Screen 6)</strong>, aparecerán aquí.
+          No hay marcaciones auditadas todavía. Cuando apruebes o rechaces tus fichajes en la <strong>Bandeja de Revisión</strong>, aparecerán aquí.
         </td>
       </tr>
     `;
@@ -1670,7 +1497,7 @@ function renderScreen10Reports() {
         const f3 = r.photoBadge || createEvidenceSvgDataUri('badge', r.guardName, r.legajo);
         const f4 = r.photoBoots || createEvidenceSvgDataUri('boots', r.guardName, r.legajo);
         openModal(
-          `📄 Acta de Auditoría y Evidencias Fotográficas (RF-12) — ${r.guardName} (Legajo #${r.legajo})`,
+          `📄 Acta de Auditoría y Evidencias Fotográficas — ${r.guardName} (Legajo #${r.legajo})`,
           `
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; padding:14px; border-radius:10px; border:1px solid #e2e8f0; font-size:0.86rem; margin-bottom:14px;">
               <div><strong>Fecha:</strong> ${r.date}</div>
@@ -1680,7 +1507,7 @@ function renderScreen10Reports() {
               <div><strong>Dictamen:</strong> <span class="status-pill ${r.statusClass}">${r.status}</span></div>
               <div><strong>Observaciones:</strong> ${r.notes}</div>
             </div>
-            <strong style="display:block; font-size:0.85rem; margin-bottom:8px; color:#0f172a;">🔗 Enlaces Directos a las 4 Evidencias Fotográficas Almacenadas (RF-12):</strong>
+            <strong style="display:block; font-size:0.85rem; margin-bottom:8px; color:#0f172a;">🔗 Enlaces Directos a las 4 Evidencias Fotográficas Almacenadas:</strong>
             <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">
               <div style="background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0; text-align:center;">
                 <img src="${f1}" style="width:100%; height:95px; object-fit:cover; border-radius:6px; margin-bottom:6px;" />
@@ -1739,7 +1566,7 @@ function initReportsActions() {
   // Caso Borde Sección 6: Batería Agotada en el Momento de Salida
   document.getElementById('btn-manual-exit-modal')?.addEventListener('click', () => {
     if (store.guards.length === 0) {
-      showLiveToast('⚠️ Primero date de alta en Personal (Screen 8).', '#d97706');
+      showLiveToast('⚠️ Primero date de alta en Personal.', '#d97706');
       return;
     }
     const guardOptions = store.guards.map(g =>
@@ -1747,7 +1574,7 @@ function initReportsActions() {
     ).join('');
 
     openModal(
-      '⚡ Registrar Salida Manual / Excepcional (Sección 6: Batería Agotada)',
+      '⚡ Registrar Salida Manual / Excepcional (batería agotada)',
       `
         <p style="font-size:0.85rem; color:#334155;">Cuando el vigilador no puede fichar físicamente la salida por batería agotada, el supervisor registra la salida excepcional justificando la novedad:</p>
         <div class="form-group">
@@ -1772,7 +1599,7 @@ function initReportsActions() {
         date: new Date().toLocaleDateString('es-AR'),
         guardName: val[1] || 'Vigilador',
         legajo: val[0] || '1001',
-        objective: val[2] || 'Planta Zárate',
+        objective: val[2] || 'Casa de Pruebas',
         checkIn: '22:00 hs',
         checkOut: nowTime,
         status: 'Aprobado',
@@ -1817,7 +1644,7 @@ function initReportsActions() {
     a.href = URL.createObjectURL(blob);
     a.download = 'Reporte_Asistencia_SGGuard_Con_Evidencias.csv';
     a.click();
-    showLiveToast('📗 Archivo Excel (.csv) descargado con enlaces directos a las 4 evidencias fotográficas (RF-12).', '#15803d');
+    showLiveToast('📗 Archivo Excel (.csv) descargado con enlaces directos a las 4 evidencias fotográficas.', '#15803d');
   });
 
   document.getElementById('btn-export-pdf')?.addEventListener('click', () => {
@@ -1852,7 +1679,7 @@ function initSupabaseConfigActions() {
     for (const g of store.guards) {
       await pushGuardToSupabase(g);
     }
-    showLiveToast(`✅ ${store.guards.length} legajos sincronizados con Supabase PostgreSQL (${url})`, '#15803d');
+    showLiveToast(`✅ ${store.guards.length} legajos sincronizados con la base de datos`, '#15803d');
   });
 
   document.getElementById('btn-sync-now')?.addEventListener('click', () => {
@@ -1861,6 +1688,11 @@ function initSupabaseConfigActions() {
   });
 
   document.getElementById('btn-reset-demo-store')?.addEventListener('click', async () => {
+    const typed = window.prompt('⚠️ Esto borra TODOS los vigiladores, fichajes y rondas de la web y de la base de datos. No se puede deshacer.\n\nEscribí BORRAR para confirmar:');
+    if (typed === null || typed.trim().toUpperCase() !== 'BORRAR') {
+      showLiveToast('Operación cancelada. No se borró nada.', '#1d4ed8');
+      return;
+    }
     localStorage.removeItem(STORAGE_KEY);
     store = loadStore();
     renderAll();
@@ -1871,7 +1703,7 @@ function initSupabaseConfigActions() {
       await fetch(`${url}/rest/v1/patrol_scans?id=neq.__NONE__`, { method: 'DELETE', headers }).catch(() => {});
       await fetch(`${url}/rest/v1/guards?legajo=neq.__NONE__`, { method: 'DELETE', headers }).catch(() => {});
     }
-    showLiveToast('🗑️ Todos los registros en Web y Supabase fueron vaciados.', '#1d4ed8');
+    showLiveToast('🗑️ Se borraron todos los registros.', '#1d4ed8');
   });
 }
 
@@ -1934,14 +1766,14 @@ function ingestCheckinRowFromPhone(row, showNotification = false) {
     guid: row.guid,
     legajo: row.legajo || '1001',
     guardName: row.guard_name || (matchingGuard ? matchingGuard.fullName : 'Vigilador'),
-    objectiveName: row.objective_name || 'Planta Zárate',
+    objectiveName: row.objective_name || 'Casa de Pruebas',
     shift: row.shift || (matchingGuard ? matchingGuard.shift : '22:00 a 06:00'),
     time: ((row.timestamp_ntp || '').split(' ')[1] || new Date().toTimeString().slice(0, 5)) + ' hs',
     gpsOk: row.within_geofence !== false,
     gpsLabel: row.within_geofence !== false ? 'GPS: En rango (OK) ✓' : 'GPS: Fuera de Radio ⚠',
-    faceMatch: row.face_match_score || 96,
+    faceMatch: (typeof row.face_match_score === 'number') ? row.face_match_score : null,
     torsoOk: true,
-    badgeOcrOk: true,
+    badgeOcrOk: (typeof row.badge_ocr_ok === 'boolean') ? row.badge_ocr_ok : null,
     bootsOk: row.boots_compliance !== false,
     photoRef: row.photo_ref || (matchingGuard ? matchingGuard.customPhoto : ''),
     photoFace: row.photo_face || '',
@@ -1965,17 +1797,15 @@ function ingestPatrolScanRowFromPhone(row, showNotification = false) {
     ensureRoundForGuard({
       legajo: row.legajo || '1001',
       fullName: row.guard_name || 'Vigilador',
-      objective: 'Planta Zárate',
+      objective: ((Object.values(store.objectivesCatalog).find(o => o.id === row.objective_id) || getActiveObjective()).name),
       shift: '22:00 a 06:00'
     });
   }
   const targetRound = store.activeRounds.find(r => r.legajo === row.legajo || r.guardName === row.guard_name) || store.activeRounds[0];
   if (!targetRound) return false;
   const scanTime = ((row.scanned_at || '').split(' ')[1] || new Date().toTimeString().slice(0, 5)) + ' hs';
-  const matchCp = targetRound.checkpoints.find(c =>
-    c.name.toLowerCase().includes(row.checkpoint_name.toLowerCase()) ||
-    row.checkpoint_name.toLowerCase().includes(c.name.split(':')[1]?.trim()?.toLowerCase() || '__')
-  ) || targetRound.checkpoints.find(c => !c.done);
+  const norm = s => (s || '').toLowerCase().replace(/^check \d+:\s*/, '').replace(/^\d+\s*-\s*/, '').trim();
+  const matchCp = targetRound.checkpoints.find(c => norm(c.name) === norm(row.checkpoint_name));
 
   if (matchCp && !matchCp.done) {
     matchCp.done = true;
@@ -2016,7 +1846,7 @@ async function pullFromSupabase(url, key, notifyUser = false) {
             fullName: gr.full_name || 'Vigilador',
             dni: gr.dni || '',
             password: gr.password_hash || '123456',
-            objective: gr.objective_name || 'Planta Zárate',
+            objective: gr.objective_name || 'Casa de Pruebas',
             shift: gr.shift || 'Nocturno (22:00 a 06:00)',
             status: gr.status || 'Activo',
             customPhoto: gr.photo_ref || ''

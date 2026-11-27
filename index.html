@@ -60,7 +60,7 @@
         <div class="sup-avatar">👤</div>
         <div class="sup-info">
           <strong>Supervisor</strong>
-          <span id="sidebar-sup-objective">Planta Zárate</span>
+          <span id="sidebar-sup-objective">Casa de Pruebas</span>
         </div>
         <span style="color:#94a3b8;">›</span>
       </div>
@@ -77,39 +77,10 @@
             <span class="live-pulse-dot"></span>
             <span id="supabase-status-text">Supabase PostgreSQL: Conectado en Vivo</span>
           </div>
-          <span style="font-size:0.8rem; color:#64748b; font-weight:500;" id="live-ntp-clock">🕒 Reloj NTP Securizado: --:--:-- hs</span>
+          <span style="font-size:0.8rem; color:#64748b; font-weight:500;" id="live-ntp-clock">🕒 --:--:-- hs</span>
         </div>
 
         <div class="topbar-right">
-          <!-- Menú Desplegable de Simulación Interactiva desde APK -->
-          <div class="sim-dropdown-wrapper">
-            <button class="btn-outline" id="btn-toggle-sim-menu" style="padding:6px 12px; font-size:0.78rem;">
-              📱 Simular Evento del Celular ▾
-            </button>
-            <div class="sim-menu-popover" id="sim-menu-popover">
-              <button class="sim-option-btn" data-sim-type="ok">
-                <strong>✅ Fichaje Entrada Conforme</strong>
-                <span>Usa tu legajo activo · 4 fotos OK · GPS en rango (14m)</span>
-              </button>
-              <button class="sim-option-btn" data-sim-type="epp">
-                <strong>⚠️ Alerta EPP (Calzado)</strong>
-                <span>Usa tu legajo activo · Sin borceguíes reglamentarios</span>
-              </button>
-              <button class="sim-option-btn" data-sim-type="gps">
-                <strong>📍 Alerta Fuera de Geocerca (215m)</strong>
-                <span>Usa tu legajo activo · Fichaje fuera del radio tolerado</span>
-              </button>
-              <button class="sim-option-btn" data-sim-type="offline">
-                <strong>📶 Sincronización Diferida (Subsuelo)</strong>
-                <span>Usa tu legajo activo · Lote subido tras recuperar señal 4G</span>
-              </button>
-              <button class="sim-option-btn" data-sim-type="qr">
-                <strong>🛡️ Escaneo de Punto QR en Ronda</strong>
-                <span>Avanza el progreso de patrullaje en vivo</span>
-              </button>
-            </div>
-          </div>
-
           <!-- Campana de Notificaciones con Bandeja Interactiva -->
           <div class="notif-bell" id="btn-notif-bell" title="Ver eventos en tiempo real">
             🔔
@@ -140,7 +111,7 @@
             <div class="blue-check-circle">✓</div>
             <div>
               <h2>Centro de Operaciones SG-Guard en Tiempo Real</h2>
-              <p>Contingente de 80 vigiladores distribuidos en 15 objetivos operativos con sincronización PostgreSQL en vivo.</p>
+              <p>Resumen en vivo de asistencias, rondas y personal.</p>
             </div>
           </div>
           <div style="display:flex; gap:10px;">
@@ -161,13 +132,13 @@
           <div class="kpi-card" onclick="document.querySelector('[data-target=view-objectives]').click()">
             <div>
               <div class="kpi-label">Objetivos Configurados</div>
-              <div class="kpi-num">3 / 3</div>
+              <div class="kpi-num" id="home-kpi-objectives">0</div>
             </div>
             <span style="font-size:1.8rem;">🎯</span>
           </div>
           <div class="kpi-card" onclick="document.querySelector('[data-target=view-review]').click()">
             <div>
-              <div class="kpi-label">Pendientes Revisión Quíntuple</div>
+              <div class="kpi-label">Pendientes Revisión</div>
               <div class="kpi-num" id="home-kpi-pending" style="color:#1d63b8;">0</div>
             </div>
             <span style="font-size:1.8rem;">☑️</span>
@@ -183,30 +154,30 @@
 
         <div class="objectives-top-grid">
           <div class="white-panel">
-            <h3>⚡ Actividad Reciente (APK Android ↔ Supabase PostgreSQL)</h3>
+            <h3>⚡ Actividad reciente</h3>
             <div id="home-recent-sync-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.84rem;"></div>
           </div>
 
           <div class="white-panel">
             <h3>🎯 Accesos Rápidos de Supervisión</h3>
             <p style="font-size:0.85rem; color:var(--text-body); line-height:1.5;">
-              Seleccioná un módulo para auditar evidencias fotográficas con lupa interactiva, monitorear el avance de rondas QR en el mapa o imprimir láminas QR para los objetivos.
+              Elegí un módulo para revisar asistencias, seguir las rondas en el mapa o gestionar personal y objetivos.
             </p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
               <button class="btn-blue" onclick="document.querySelector('[data-target=view-review]').click()">
-                ☑️ Bandeja Quíntuple (Screen 6)
+                ☑️ Bandeja de Revisión
               </button>
               <button class="btn-outline" onclick="document.querySelector('[data-target=view-rounds]').click()">
-                📍 Monitoreo de Rondas (Screen 7)
+                📍 Monitoreo de Rondas
               </button>
               <button class="btn-outline" onclick="document.querySelector('[data-target=view-personal]').click()">
-                👥 Personal y Legajos (Screen 8)
+                👥 Personal y Legajos
               </button>
               <button class="btn-outline" onclick="document.querySelector('[data-target=view-objectives]').click()">
-                🎯 Geocercas y QR (Screen 9)
+                🎯 Geocercas y QR
               </button>
               <button class="btn-outline" onclick="document.querySelector('[data-target=view-reports]').click()">
-                📊 Reportes y Excel (Screen 10)
+                📊 Reportes y Excel
               </button>
             </div>
           </div>
@@ -214,7 +185,7 @@
       </section>
 
       <!-- ==================================================================
-           SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA (RF-11)
+           SCREEN 6: BANDEJA DE REVISIÓN QUÍNTUPLE DE ASISTENCIA
            ================================================================== -->
       <section class="view-container active" id="view-review">
         <!-- Selector Rápido de Cola en Vivo -->
@@ -238,7 +209,7 @@
           <div class="section-title-group">
             <div class="blue-check-circle">✓</div>
             <div>
-              <h2>Bandeja de Revisión Quíntuple de Asistencia</h2>
+              <h2>Bandeja de Revisión de Asistencia</h2>
               <p>Verificá los 5 registros de la marcación (clic en cualquier foto para lupa/zoom) y confirmá el checklist del personal.</p>
             </div>
           </div>
@@ -315,7 +286,7 @@
       </section>
 
       <!-- ==================================================================
-           SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL (RF-14)
+           SCREEN 7: MONITOREO DE PATRULLAJE Y RONDAS EN TIEMPO REAL
            ================================================================== -->
       <section class="view-container" id="view-rounds">
         <div class="section-header-row">
@@ -327,7 +298,6 @@
             </div>
           </div>
           <div style="display:flex; gap:10px; align-items:center;">
-            <button class="btn-green" id="btn-advance-round-live">▶ Simular Escaneo QR en Vivo</button>
             <input type="text" class="input-control" id="rounds-search-input" placeholder="🔍 Buscar guardia u objetivo..." />
           </div>
         </div>
@@ -357,11 +327,11 @@
           </div>
         </div>
 
-        <!-- Grid 3 Columnas: Mapa Planta Zárate | Tabla Rondas Activas | Detalle de Ronda (Screen 7.pdf) -->
+        <!-- Grid 3 Columnas: Mapa Casa de Pruebas | Tabla Rondas Activas | Detalle de Ronda (Screen 7.pdf) -->
         <div class="rounds-grid-3">
           <div class="white-panel">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3 id="rounds-map-title">Planta Zárate</h3>
+              <h3 id="rounds-map-title">Casa de Pruebas</h3>
               <button class="btn-outline" id="btn-reset-rounds-filter" style="padding:3px 8px; font-size:0.72rem;">Ver Todas</button>
             </div>
             <div id="rounds-leaflet-map"></div>
@@ -403,9 +373,7 @@
             <label style="font-size:0.84rem; font-weight:600;">Objetivo:</label>
             <select class="select-control" id="personal-filter-obj">
               <option value="TODOS">Todos</option>
-              <option value="Planta Zárate">Planta Zárate</option>
-              <option value="Planta Campana">Planta Campana</option>
-              <option value="Oficina central">Oficina central</option>
+              <option value="Casa de Pruebas">Casa de Pruebas</option>
             </select>
             <label style="font-size:0.84rem; font-weight:600;">Estado:</label>
             <select class="select-control" id="personal-filter-status">
@@ -479,17 +447,13 @@
             <div class="form-group">
               <label>Objetivo Principal*</label>
               <select class="select-control" id="form-guard-objective">
-                <option value="Planta Zárate">Planta Zárate</option>
-                <option value="Planta Campana">Planta Campana</option>
-                <option value="Oficina central">Oficina central</option>
+                <option value="Casa de Pruebas">Casa de Pruebas</option>
               </select>
             </div>
             <div class="form-group">
               <label>Matriz de Asignaciones Multi-Objetivo (RF-10: Uno o más objetivos)</label>
               <div style="display:flex; gap:10px; flex-wrap:wrap; background:#f8fafc; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.78rem;">
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Planta Zárate" checked /> Planta Zárate</label>
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Planta Campana" /> Planta Campana</label>
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Oficina central" /> Oficina central</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="guard-multi-obj" value="Casa de Pruebas" checked /> Casa de Pruebas</label>
               </div>
             </div>
             <div class="form-group">
@@ -530,9 +494,7 @@
           <div style="display:flex; gap:8px; align-items:center;">
             <label style="font-size:0.82rem; font-weight:600;">Seleccionar Objetivo:</label>
             <select class="select-control" id="obj-selector-dropdown">
-              <option value="OBJ-001">Planta Zárate (Ruta 9 Km 84)</option>
-              <option value="OBJ-002">Oficina central (Av. Alem 855, CABA)</option>
-              <option value="OBJ-003">Planta Campana (Ruta 6 Km 4.5)</option>
+              <option value="OBJ-005">Casa de Pruebas (Manuel Láinez 2421, Boulogne)</option>
             </select>
           </div>
         </div>
@@ -543,15 +505,15 @@
             <h3>Configuración del Objetivo</h3>
             <div class="form-group">
               <label>Nombre del Objetivo</label>
-              <input type="text" class="input-control" id="obj-input-name" value="Planta Zárate" />
+              <input type="text" class="input-control" id="obj-input-name" value="Casa de Pruebas" />
             </div>
             <div class="form-group">
               <label>Dirección física</label>
-              <input type="text" class="input-control" id="obj-input-address" value="Ruta Nacional 9, Km 84, Zárate, Buenos Aires" />
+              <input type="text" class="input-control" id="obj-input-address" value="Manuel Láinez 2421, Boulogne, Buenos Aires" />
             </div>
             <div class="form-group">
               <label>Coordenadas GPS (Clic en el mapa para mover el centro)</label>
-              <input type="text" class="input-control" id="obj-input-coords" value="Latitud: -34.09845 / Longitud: -59.02847" />
+              <input type="text" class="input-control" id="obj-input-coords" value="Latitud: -34.5031051 / Longitud: -58.5792146" />
             </div>
             <div class="form-group">
               <label>Radio de Tolerancia (<span id="obj-radius-live-label">200 metros</span>)</label>
@@ -583,7 +545,7 @@
         <div class="white-panel">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <div>
-              <h3>Checkpoints QR y Configuración de Rondas (RF-14)</h3>
+              <h3>Checkpoints QR y Configuración de Rondas</h3>
               <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; font-size:0.8rem;">
                 <label><strong>Ventana Horaria de Ronda:</strong></label>
                 <input type="text" class="input-control" id="obj-round-window" value="02:00 a 03:00 hs" style="width:140px; padding:4px 8px;" />
@@ -612,7 +574,7 @@
       </section>
 
       <!-- ==================================================================
-           SCREEN 10: REPORTES DE ASISTENCIA Y EXPORTACIÓN (RF-12)
+           SCREEN 10: REPORTES DE ASISTENCIA Y EXPORTACIÓN
            ================================================================== -->
       <section class="view-container" id="view-reports">
         <div class="section-header-row">
@@ -643,9 +605,7 @@
               <label>Objetivo</label>
               <select class="select-control" id="report-filter-obj" style="min-width:170px;">
                 <option value="TODOS">Todos</option>
-                <option value="Planta Zárate">Planta Zárate</option>
-                <option value="Planta Campana">Planta Campana</option>
-                <option value="Oficina central">Oficina central</option>
+                <option value="Casa de Pruebas">Casa de Pruebas</option>
               </select>
             </div>
             <div class="form-group">
@@ -728,11 +688,11 @@
           <div class="section-title-group">
             <div class="blue-check-circle">🗄️</div>
             <div>
-              <h2>Conexión Base de Datos Central Supabase (PostgreSQL + Realtime)</h2>
-              <p>Vinculación activa en tiempo real entre el Backoffice Web y el APK Android.</p>
+              <h2>Conexión con la base de datos</h2>
+              <p>Vínculo en tiempo real entre esta web y la app de los vigiladores.</p>
             </div>
           </div>
-          <button class="btn-outline" id="btn-reset-demo-store">🗑️ Vaciar Todos los Datos (Web + Supabase)</button>
+          <button class="btn-outline" id="btn-reset-demo-store">🗑️ Borrar todos los datos</button>
         </div>
 
         <div class="objectives-top-grid">
@@ -753,12 +713,11 @@
           </div>
 
           <div class="white-panel">
-            <h3>Estado de Módulos y Seguridad Operativa</h3>
+            <h3>Estado del sistema</h3>
             <p style="font-size:0.85rem; color:var(--text-body); line-height:1.6;">
-              • <strong>Motor Central:</strong> PostgreSQL en Supabase (<code>cizfsnatlsxlonjshcts.supabase.co</code>).<br/>
-              • <strong>Motor Local Móvil:</strong> SQLite Encriptado AES-256-GCM (<code>AndroidKeyStore</code>).<br/>
-              • <strong>Anti-Fraude Horario (RF-02):</strong> Reloj NTP + Monotonic Uptime Clock.<br/>
-              • <strong>Idempotencia (Sección 6):</strong> Clave <code>guid UUID UNIQUE</code> contra duplicados.
+              • <strong>Base de datos:</strong> Supabase (PostgreSQL).<br/>
+              • <strong>App móvil:</strong> funciona sin conexión y envía los registros al recuperar señal.<br/>
+              • <strong>Horario:</strong> cada fichaje usa la hora del servidor para evitar fraudes.
             </p>
           </div>
         </div>
@@ -784,6 +743,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
