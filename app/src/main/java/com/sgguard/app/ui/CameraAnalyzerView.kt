@@ -6,6 +6,17 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.*
 import android.hardware.camera2.*
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import android.util.AttributeSet
 import android.view.Surface
 import android.view.TextureView
@@ -65,6 +76,72 @@ class CameraAnalyzerView @JvmOverloads constructor(
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
     private var previewRequestBuilder: CaptureRequest.Builder? = null
+    private var backgroundThread: HandlerThread? = null
+    private var backgroundHandler: Handler? = null
+
+    // ---- Lectura real de códigos QR (modo QR_SCANNER) ----
+    var onQrDetected: ((String) -> Unit)? = null
+    var qrScanningEnabled: Boolean = true
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val qrExecutor = Executors.newSingleThreadExecutor()
+    private val qrBusy = AtomicBoolean(false)
+    private val qrReader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true
+            )
+        )
+    }
+    private val qrLoop = object : Runnable {
+        override fun run() {
+            if (guideMode == GuideOverlayMode.QR_SCANNER && qrScanningEnabled &&
+                cameraDevice != null && textureView.isAvailable && !qrBusy.get()
+            ) {
+                scanFrameForQr()
+            }
+            uiHandler.postDelayed(this, 400L)
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        uiHandler.postDelayed(qrLoop, 800L)
+    }
+
+    override fun onDetachedFromWindow() {
+        uiHandler.removeCallbacks(qrLoop)
+        super.onDetachedFromWindow()
+    }
+
+    private fun scanFrameForQr() {
+        val w = textureView.width
+        val h = textureView.height
+        if (w <= 0 || h <= 0) return
+        val targetW = minOf(w, 800)
+        val targetH = (targetW.toFloat() * h / w).toInt().coerceAtLeast(1)
+        val bmp = try { textureView.getBitmap(targetW, targetH) } catch (_: Exception) { null } ?: return
+        qrBusy.set(true)
+        qrExecutor.execute {
+            var text: String? = null
+            try {
+                val pixels = IntArray(bmp.width * bmp.height)
+                bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                val source = RGBLuminanceSource(bmp.width, bmp.height, pixels)
+                text = qrReader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+            } catch (_: Exception) {
+                // sin QR visible en este cuadro
+            } finally {
+                qrReader.reset()
+                bmp.recycle()
+                qrBusy.set(false)
+            }
+            val found = text?.trim()
+            if (!found.isNullOrEmpty()) {
+                uiHandler.post { onQrDetected?.invoke(found) }
+            }
+        }
+    }
 
     init {
         setBackgroundColor(Color.parseColor("#1E293B"))
@@ -88,14 +165,43 @@ class CameraAnalyzerView @JvmOverloads constructor(
                 return true
             }
 
-            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                // Cuando el primer frame real llega a la pantalla, refrescamos el overlay
+                overlayView.postInvalidate()
+            }
+        }
+    }
+
+    private fun startBackgroundThread() {
+        if (backgroundThread == null) {
+            backgroundThread = HandlerThread("CameraBackground").apply { start() }
+            backgroundHandler = Handler(backgroundThread!!.looper)
+        }
+    }
+
+    private fun stopBackgroundThread() {
+        backgroundThread?.quitSafely()
+        try {
+            backgroundThread?.join()
+        } catch (_: InterruptedException) {
+        }
+        backgroundThread = null
+        backgroundHandler = null
+    }
+
+    private fun isHardwareCameraAvailable(): Boolean {
+        return try {
+            val manager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+            manager?.cameraIdList?.isNotEmpty() == true
+        } catch (_: Exception) {
+            false
         }
     }
 
     fun toggleCameraLens() {
         useFrontCamera = !useFrontCamera
         restartCameraPreview()
-        overlayView.invalidate()
+        post { overlayView.invalidate() }
     }
 
     fun restartCameraPreview() {
@@ -103,6 +209,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
         if (textureView.isAvailable) {
             openCameraSafe()
         }
+        post { overlayView.invalidate() }
     }
 
     @SuppressLint("MissingPermission")
@@ -111,6 +218,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
             return
         }
         try {
+            startBackgroundThread()
             val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val targetFacing = if (useFrontCamera) {
                 CameraCharacteristics.LENS_FACING_FRONT
@@ -131,41 +239,93 @@ class CameraAnalyzerView @JvmOverloads constructor(
             }
             if (selectedCameraId == null) return
 
+            val handler = backgroundHandler
+
             manager.openCamera(selectedCameraId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     cameraDevice = camera
-                    startPreviewSession(camera)
+                    startPreviewSession(camera, selectedCameraId)
+                    post { overlayView.invalidate() }
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
                     camera.close()
                     cameraDevice = null
+                    post { overlayView.invalidate() }
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
                     camera.close()
                     cameraDevice = null
+                    post { overlayView.invalidate() }
+                    // Si falla la cámara frontal al iniciar, intentar respaldo automático con cámara trasera
+                    if (useFrontCamera) {
+                        post {
+                            useFrontCamera = false
+                            restartCameraPreview()
+                        }
+                    }
                 }
-            }, null)
+            }, handler)
         } catch (_: Exception) {
         }
     }
 
-    private fun startPreviewSession(camera: CameraDevice) {
+    private fun startPreviewSession(camera: CameraDevice, cameraId: String) {
         try {
             val surfaceTexture = textureView.surfaceTexture ?: return
-            surfaceTexture.setDefaultBufferSize(640, 480)
-            val surface = Surface(surfaceTexture)
+            val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val chars = manager.getCameraCharacteristics(cameraId)
 
+            // Seleccionar resolución de vista previa soportada por el sensor
+            val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val outputSizes = map?.getOutputSizes(SurfaceTexture::class.java)
+            val chosenSize = outputSizes?.let { sizes ->
+                sizes.filter { it.width * 3 == it.height * 4 && it.width <= 1280 }.maxByOrNull { it.width }
+                    ?: sizes.firstOrNull { it.width == 1280 && it.height == 720 }
+                    ?: sizes.firstOrNull { it.width == 640 && it.height == 480 }
+                    ?: sizes.firstOrNull()
+            }
+            if (chosenSize != null) {
+                surfaceTexture.setDefaultBufferSize(chosenSize.width, chosenSize.height)
+            } else {
+                surfaceTexture.setDefaultBufferSize(640, 480)
+            }
+
+            val surface = Surface(surfaceTexture)
             val builder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             builder.addTarget(surface)
 
             // RF-04: Control de Linterna/Flash automático en cámara trasera si hay penumbra
             if (!useFrontCamera && (torchEnabled || forceLowLightSimulation)) {
-                builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
+                val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                if (hasFlash) {
+                    builder.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
+                }
+            }
+
+            // Configurar enfoque de forma segura según las capacidades reales del lente
+            val afModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
+            when {
+                afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE) -> {
+                    builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                }
+                afModes.contains(CaptureRequest.CONTROL_AF_MODE_AUTO) -> {
+                    builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+                }
+                afModes.contains(CaptureRequest.CONTROL_AF_MODE_OFF) -> {
+                    builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+                }
+            }
+
+            // Exposición automática
+            val aeModes = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES) ?: intArrayOf()
+            if (aeModes.contains(CaptureRequest.CONTROL_AE_MODE_ON)) {
+                builder.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
             }
 
             previewRequestBuilder = builder
+            val handler = backgroundHandler
             camera.createCaptureSession(
                 listOf(surface),
                 object : CameraCaptureSession.StateCallback() {
@@ -173,18 +333,17 @@ class CameraAnalyzerView @JvmOverloads constructor(
                         if (cameraDevice == null) return
                         captureSession = session
                         try {
-                            builder.set(
-                                CaptureRequest.CONTROL_AF_MODE,
-                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-                            )
-                            session.setRepeatingRequest(builder.build(), null, null)
+                            session.setRepeatingRequest(builder.build(), null, handler)
                         } catch (_: Exception) {
                         }
+                        post { overlayView.invalidate() }
                     }
 
-                    override fun onConfigureFailed(session: CameraCaptureSession) {}
+                    override fun onConfigureFailed(session: CameraCaptureSession) {
+                        post { overlayView.invalidate() }
+                    }
                 },
-                null
+                handler
             )
         } catch (_: Exception) {
         }
@@ -196,6 +355,7 @@ class CameraAnalyzerView @JvmOverloads constructor(
             captureSession = null
             cameraDevice?.close()
             cameraDevice = null
+            stopBackgroundThread()
         } catch (_: Exception) {
         }
     }
@@ -333,8 +493,10 @@ class CameraAnalyzerView @JvmOverloads constructor(
             val cx = w / 2f
             val cy = h / 2f
 
-            // Si no hay cámara física activa en emulador, dibujamos simulación realista del visor (Screen 4 & 5)
-            if (cameraDevice == null) {
+            // Si el dispositivo NO posee cámara física (ej. emulador sin cámara configurada) y la cámara no abrió,
+            // mostramos la simulación gráfica como fallback. Si existe hardware de cámara en el teléfono, mantenemos
+            // el fondo transparente para ver directamente la vista previa en vivo de la TextureView.
+            if (!isHardwareCameraAvailable() && cameraDevice == null) {
                 drawSimulatedCameraScene(canvas, w, h, cx, cy)
             }
 

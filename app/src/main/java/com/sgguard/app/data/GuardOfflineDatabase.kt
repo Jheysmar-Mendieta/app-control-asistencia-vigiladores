@@ -74,7 +74,7 @@ class GuardOfflineDatabase(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "sgguard_encrypted_offline.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -172,6 +172,7 @@ class GuardOfflineDatabase(context: Context) :
     private fun seedInitialData(db: SQLiteDatabase) {
         // Objetivos Operativos (coinciden con Bocetos Screen 2, 3, 6, 7, 8, 9, 10)
         val objectives = listOf(
+            ObjectiveTarget("OBJ-005", "Casa de Pruebas", "Manuel Láinez 2421, Boulogne, Buenos Aires", -34.5031051, -58.5792146, 60),
             ObjectiveTarget("OBJ-001", "Planta Zárate", "Ruta Nacional 9, Km 84, Zárate, Buenos Aires", -34.09845, -59.02847, 200),
             ObjectiveTarget("OBJ-002", "Oficina central", "Av. Leandro N. Alem 855, CABA", -34.59620, -58.37120, 120),
             ObjectiveTarget("OBJ-003", "Planta Campana", "Ruta 6 Km 4.5, Campana", -34.16850, -58.95920, 180),
@@ -191,11 +192,11 @@ class GuardOfflineDatabase(context: Context) :
 
         // 5 Puntos de Control QR exactos de Screen 5.pdf (0/5 al iniciar sin datos de relleno)
         val checkpoints = listOf(
-            PatrolCheckpointItem("CP-01", "QR-ZAR-01", "Entrada principal", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
-            PatrolCheckpointItem("CP-02", "QR-ZAR-02", "Depósito Norte", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
-            PatrolCheckpointItem("CP-03", "QR-ZAR-03", "Perímetro Este", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
-            PatrolCheckpointItem("CP-04", "QR-ZAR-04", "Sala de Máquinas", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
-            PatrolCheckpointItem("CP-05", "QR-ZAR-05", "Portón Trasero", false, "", 0.0, 0.0, "", "PENDING_SYNC")
+            PatrolCheckpointItem("CP-01", "QR-CASA-01", "Puerta principal", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-02", "QR-CASA-02", "Living", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-03", "QR-CASA-03", "Cocina", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-04", "QR-CASA-04", "Patio", false, "", 0.0, 0.0, "", "PENDING_SYNC"),
+            PatrolCheckpointItem("CP-05", "QR-CASA-05", "Portón", false, "", 0.0, 0.0, "", "PENDING_SYNC")
         )
         checkpoints.forEach { cp ->
             val cv = ContentValues().apply {

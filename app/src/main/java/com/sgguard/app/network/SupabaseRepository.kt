@@ -122,7 +122,8 @@ object SupabaseRepository {
 
                     val objName = matchedObj.optString("objective_name", "Planta Zárate").ifBlank { "Planta Zárate" }
                     val objId = when {
-                        objName.contains("Oficina", ignoreCase = true) -> "OBJ-002"
+                        objName.contains("Casa", ignoreCase = true) -> "OBJ-005"
+                objName.contains("Oficina", ignoreCase = true) -> "OBJ-002"
                         objName.contains("Campana", ignoreCase = true) -> "OBJ-003"
                         else -> "OBJ-001"
                     }

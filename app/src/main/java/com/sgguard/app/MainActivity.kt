@@ -47,10 +47,13 @@ class MainActivity : AppCompatActivity() {
     private var selectedObjective: ObjectiveTarget? = null
     private var isUnscheduledCoverage: Boolean = false
 
-    private var currentLat: Double = -34.09845
-    private var currentLng: Double = -59.02847
-    private var currentDistanceMeters: Double = 14.0
-    private var isWithinGeofence: Boolean = true
+    private var currentLat: Double = 0.0
+    private var currentLng: Double = 0.0
+    private var currentDistanceMeters: Double = 0.0
+    private var isWithinGeofence: Boolean = false
+    private var hasLocationFix: Boolean = false
+    private var qrDialogOpen: Boolean = false
+    private var lastWrongQrAt: Long = 0L
     private var isMockGpsDetected: Boolean = false
     private var isIndoorNoGpsMode: Boolean = false
 
@@ -171,54 +174,153 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001) {
+            val cameraIndex = permissions.indexOf(Manifest.permission.CAMERA)
+            if (cameraIndex != -1 && grantResults.getOrNull(cameraIndex) == PackageManager.PERMISSION_GRANTED) {
+                activeCameraView?.restartCameraPreview()
+            }
+            val fineIdx = permissions.indexOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            val coarseIdx = permissions.indexOf(Manifest.permission.ACCESS_COARSE_LOCATION)
+            val locGranted = (fineIdx != -1 && grantResults.getOrNull(fineIdx) == PackageManager.PERMISSION_GRANTED) ||
+                (coarseIdx != -1 && grantResults.getOrNull(coarseIdx) == PackageManager.PERMISSION_GRANTED)
+            if (locGranted) {
+                startLiveGpsTracking()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!hasLocationFix) {
+            startLiveGpsTracking()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        activeCameraView?.closeCamera()
+        activeCameraView = null
+    }
+
+    private var gpsTrackingStarted: Boolean = false
+
     @SuppressLint("MissingPermission")
     private fun startLiveGpsTracking() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) {
             return
         }
         try {
             val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            var gpsFixReceived = false
-            // Caso Borde Sección 6: Subsuelos o Ubicaciones sin Coordenadas GPS (Timeout de 15 segundos)
-            Handler(Looper.getMainLooper()).postDelayed({
-                if (!gpsFixReceived) {
-                    val lastLoc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                        ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                    if (lastLoc != null) {
-                        currentLat = lastLoc.latitude
-                        currentLng = lastLoc.longitude
-                        recalculateGeofenceDistance()
+
+            // 1. Tomar de inmediato la última ubicación conocida más reciente (evita quedar trabado bajo techo)
+            val providersToCheck = mutableListOf<String>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                providersToCheck.add(LocationManager.FUSED_PROVIDER)
+            }
+            providersToCheck.add(LocationManager.GPS_PROVIDER)
+            providersToCheck.add(LocationManager.NETWORK_PROVIDER)
+            providersToCheck.add(LocationManager.PASSIVE_PROVIDER)
+
+            val bestLast = providersToCheck
+                .mapNotNull { p -> try { lm.getLastKnownLocation(p) } catch (_: Exception) { null } }
+                .maxByOrNull { it.time }
+            if (bestLast != null) {
+                val mock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    bestLast.isMock
+                } else {
+                    @Suppress("DEPRECATION")
+                    bestLast.isFromMockProvider
+                }
+                applyLocation(bestLast.latitude, bestLast.longitude, mock)
+            }
+
+            // 2. Pedir una lectura fresca única en Android 11+ (funciona rápido bajo techo y con ahorro de batería)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val activeProvider = when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lm.allProviders.contains(LocationManager.FUSED_PROVIDER) ->
+                        LocationManager.FUSED_PROVIDER
+                    lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                    lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                    else -> null
+                }
+                if (activeProvider != null) {
+                    try {
+                        lm.getCurrentLocation(activeProvider, null, mainExecutor) { loc ->
+                            if (loc != null) {
+                                val mock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    loc.isMock
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    loc.isFromMockProvider
+                                }
+                                applyLocation(loc.latitude, loc.longitude, mock)
+                            }
+                        }
+                    } catch (_: Exception) {
                     }
                 }
-            }, 15_000L)
+            }
+
+            if (gpsTrackingStarted) return
+            gpsTrackingStarted = true
 
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    gpsFixReceived = true
-                    currentLat = location.latitude
-                    currentLng = location.longitude
-                    // Sección 5: Detección de estado de Mock Location (GPS falso)
-                    isMockGpsDetected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val mock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         location.isMock
                     } else {
                         @Suppress("DEPRECATION")
                         location.isFromMockProvider
                     }
-                    recalculateGeofenceDistance()
+                    applyLocation(location.latitude, location.longitude, mock)
                 }
 
                 override fun onProviderEnabled(provider: String) {}
                 override fun onProviderDisabled(provider: String) {}
             }
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 5f, listener)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) {
+                try {
+                    lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 3000L, 2f, listener)
+                } catch (_: Exception) {
+                }
+            }
+            if (hasFine && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 2f, listener)
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4000L, 5f, listener)
             }
         } catch (_: Exception) {
         }
     }
 
+    private fun applyLocation(lat: Double, lng: Double, mock: Boolean) {
+        val before = Triple(hasLocationFix, isWithinGeofence, isMockGpsDetected)
+        currentLat = lat
+        currentLng = lng
+        hasLocationFix = true
+        isMockGpsDetected = mock
+        recalculateGeofenceDistance()
+        val after = Triple(hasLocationFix, isWithinGeofence, isMockGpsDetected)
+        if (before != after && currentScreen == ScreenState.SCREEN_2_HOME) {
+            navigateTo(ScreenState.SCREEN_2_HOME)
+        }
+    }
+
     private fun recalculateGeofenceDistance() {
         val obj = selectedObjective ?: return
+        if (!hasLocationFix) {
+            isWithinGeofence = false
+            return
+        }
         currentDistanceMeters = calculateHaversineMeters(currentLat, currentLng, obj.lat, obj.lng)
         isWithinGeofence = currentDistanceMeters <= obj.radiusMeters
     }
@@ -241,30 +343,37 @@ class MainActivity : AppCompatActivity() {
 
         when (screen) {
             ScreenState.SCREEN_1_LOGIN -> {
-                window.statusBarColor = Color.parseColor("#071A33")
+                setStatusBarStyle("#071A33", lightIcons = true)
                 rootContainer.addView(buildScreen1Login())
             }
             ScreenState.SCREEN_2_HOME -> {
-                window.statusBarColor = Color.parseColor("#FFFFFF")
+                setStatusBarStyle("#FFFFFF", lightIcons = false)
                 rootContainer.addView(buildMainScaffold(buildScreen2Home(), activeTab = 0))
             }
             ScreenState.SCREEN_3_HISTORY -> {
-                window.statusBarColor = Color.parseColor("#FFFFFF")
+                setStatusBarStyle("#FFFFFF", lightIcons = false)
                 rootContainer.addView(buildMainScaffold(buildScreen3History(), activeTab = 1))
             }
             ScreenState.SCREEN_PROFILE -> {
-                window.statusBarColor = Color.parseColor("#FFFFFF")
+                setStatusBarStyle("#FFFFFF", lightIcons = false)
                 rootContainer.addView(buildMainScaffold(buildScreenProfile(), activeTab = 2))
             }
             ScreenState.SCREEN_4_CAMERA -> {
-                window.statusBarColor = Color.parseColor("#071A33")
+                setStatusBarStyle("#071A33", lightIcons = true)
                 rootContainer.addView(buildScreen4Camera())
             }
             ScreenState.SCREEN_5_PATROL -> {
-                window.statusBarColor = Color.parseColor("#071A33")
+                setStatusBarStyle("#071A33", lightIcons = true)
                 rootContainer.addView(buildScreen5Patrol())
             }
         }
+    }
+
+    private fun setStatusBarStyle(colorHex: String, lightIcons: Boolean) {
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.parseColor(colorHex)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = !lightIcons
     }
 
     // =========================================================================
@@ -333,7 +442,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val idInput = EditText(this).apply {
-            hint = "Ingresa el Legajo o DNI que creaste en la Web"
+            hint = "Ingresá tu Legajo o DNI"
             setText("")
             setHintTextColor(Color.parseColor("#94A3B8"))
             setTextColor(Color.WHITE)
@@ -367,8 +476,8 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val passInput = EditText(this).apply {
-            hint = "Contraseña registrada en la Web (ej: 123456)"
-            setText("123456")
+            hint = "Ingresá tu contraseña"
+            setText("")
             setHintTextColor(Color.parseColor("#94A3B8"))
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -419,11 +528,11 @@ class MainActivity : AppCompatActivity() {
                 val empId = idInput.text.toString().trim()
                 val pwd = passInput.text.toString().trim()
                 if (empId.isEmpty() || pwd.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "Ingresa tu Legajo/DNI y contraseña creados en la Web", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Ingresá tu Legajo/DNI y tu contraseña", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
                 isEnabled = false
-                loginBtnText.text = "Verificando en Supabase..."
+                loginBtnText.text = "Verificando..."
                 SupabaseRepository.authenticateGuardAsync(this@MainActivity, empId, pwd) { session, errorMessage ->
                     runOnUiThread {
                         isEnabled = true
@@ -433,17 +542,13 @@ class MainActivity : AppCompatActivity() {
                             activeSession = session
                             val objs = db.getAllObjectives()
                             selectedObjective = objs.find { it.id == session.assignedObjectiveId } ?: objs.firstOrNull()
-                            if (selectedObjective != null) {
-                                currentLat = selectedObjective!!.lat + 0.00008
-                                currentLng = selectedObjective!!.lng + 0.00008
-                                recalculateGeofenceDistance()
-                            }
+                            recalculateGeofenceDistance()
                             Toast.makeText(this@MainActivity, "¡Bienvenido, ${session.fullName}!", Toast.LENGTH_SHORT).show()
                             navigateTo(ScreenState.SCREEN_2_HOME)
                         } else {
                             AlertDialog.Builder(this@MainActivity)
-                                .setTitle("Acceso no encontrado")
-                                .setMessage(errorMessage ?: "Verifica tu Legajo en la Web.")
+                                .setTitle("No se pudo iniciar sesión")
+                                .setMessage(errorMessage ?: "Verificá tu Legajo/DNI y contraseña.")
                                 .setPositiveButton("Entendido", null)
                                 .show()
                         }
@@ -453,18 +558,6 @@ class MainActivity : AppCompatActivity() {
         }
         loginBtn.addView(loginBtnText)
         container.addView(loginBtn)
-
-        // Botón rápido para configurar Base de Datos Supabase (PostgreSQL)
-        val dbConfigBtn = TextView(this).apply {
-            val configured = SupabaseRepository.isConfigured(this@MainActivity)
-            text = if (configured) "🗄️ Supabase Conectado (Editar credenciales)" else "🗄️ Configurar conexión Supabase (PostgreSQL)"
-            setTextColor(Color.parseColor("#60A5FA"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(10), dp(12), dp(24))
-            setOnClickListener { showSupabaseConfigDialog() }
-        }
-        container.addView(dbConfigBtn)
 
         // Pie de página: Seguridad · Control · Confianza (Screen 1.pdf)
         val footerTv = TextView(this).apply {
@@ -567,40 +660,14 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(22), dp(18), dp(22), dp(24))
         }
 
-        // 1. Topbar (Menú Hamburguesa + Campana de Notificaciones - Screen 2.pdf)
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(18)
-            }
+        // 1. Encabezado con fecha/hora
+        val dateTv = TextView(this).apply {
+            text = activeSession?.shift?.let { "Turno: $it" } ?: ""
+            setTextColor(Color.parseColor("#64748B"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(dp(2), dp(4), 0, dp(14))
         }
-        val menuBtn = TextView(this).apply {
-            text = "☰"
-            setTextColor(Color.parseColor("#0F172A"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            setPadding(dp(4), dp(4), dp(16), dp(4))
-            setOnClickListener { showOperationalMenuDialog() }
-        }
-        val spacer = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f)
-        }
-        val bellBtn = TextView(this).apply {
-            text = "🔔"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            setPadding(dp(12), dp(4), dp(4), dp(4))
-            setOnClickListener {
-                Toast.makeText(
-                    this@MainActivity,
-                    "Reloj NTP: ${NtpTimeGuardian.getFormattedTimestamp()} (${NtpTimeGuardian.getTimeSourceDescription(SupabaseRepository.isNetworkAvailable(this@MainActivity))})",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-        topRow.addView(menuBtn)
-        topRow.addView(spacer)
-        topRow.addView(bellBtn)
-        container.addView(topRow)
+        container.addView(dateTv)
 
         // 2. Perfil del Vigilador: Avatar + "Hola, Juan Pérez" + "Empleado #12345" (Screen 2.pdf)
         val profileRow = LinearLayout(this).apply {
@@ -648,22 +715,25 @@ class MainActivity : AppCompatActivity() {
         // 3. Tarjeta de Geolocalización y Geofencing Informativo (RF-07 - Screen 2.pdf)
         recalculateGeofenceDistance()
         val gpsBgColor = when {
+            !hasLocationFix -> "#64748B"
             isMockGpsDetected -> "#DC2626"
             isIndoorNoGpsMode -> "#6366F1"
             isWithinGeofence -> "#169C4B"
             else -> "#D97706"
         }
         val gpsTitle = when {
-            isMockGpsDetected -> "Alerta: GPS Falso (Mock) detectado"
-            isIndoorNoGpsMode -> "GPS Sin Precisión / Bajo Techo"
+            !hasLocationFix -> "Buscando tu ubicación…"
+            isMockGpsDetected -> "Ubicación falsa detectada"
+            isIndoorNoGpsMode -> "Sin señal GPS precisa"
             isWithinGeofence -> "Estás en el objetivo"
             else -> "Estás a ${currentDistanceMeters.roundToInt()}m fuera del radio"
         }
         val gpsSubtitle = when {
-            isMockGpsDetected -> "Se etiquetará para auditoría en Backoffice"
-            isIndoorNoGpsMode -> "Subsuelo · Última posición resguardada"
-            isWithinGeofence -> "GPS verificado · ${NtpTimeGuardian.getShortTime()}"
-            else -> "El fichaje no se bloquea (Se audita Fuera de Radio)"
+            !hasLocationFix -> "Activá el GPS y esperá unos segundos"
+            isMockGpsDetected -> "Desactivá las ubicaciones falsas de tu teléfono"
+            isIndoorNoGpsMode -> "Se usará tu última ubicación conocida"
+            isWithinGeofence -> "Ubicación verificada · ${NtpTimeGuardian.getShortTime()}"
+            else -> "Podés fichar igual: queda registrado como fuera de radio"
         }
 
         container.addView(
@@ -674,7 +744,8 @@ class MainActivity : AppCompatActivity() {
                 iconText = "📍",
                 title = gpsTitle,
                 subtitle = gpsSubtitle,
-                onClick = { showOperationalMenuDialog() }
+                showChevron = false,
+                onClick = {}
             )
         )
 
@@ -687,9 +758,9 @@ class MainActivity : AppCompatActivity() {
                 subtitleColorHex = "#64748B",
                 iconText = "🔄",
                 title = "$pendingCount pendientes",
-                subtitle = "Registros por sincronizar (Toca para subir a Supabase)",
+                subtitle = "Registros por enviar · Tocá para sincronizar",
                 onClick = {
-                    Toast.makeText(this@MainActivity, "Sincronizando cola local SQLite con Supabase...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Sincronizando...", Toast.LENGTH_SHORT).show()
                     SupabaseRepository.syncPendingQueueAsync(
                         context = this@MainActivity,
                         db = db,
@@ -715,7 +786,7 @@ class MainActivity : AppCompatActivity() {
                 subtitleColorHex = "#DBEAFE",
                 iconText = "🕒",
                 title = "Check-in",
-                subtitle = "Registrar entrada (4 fotos en secuencia)",
+                subtitle = "Registrar entrada (4 fotos)",
                 onClick = {
                     isCheckInFlow = true
                     currentCameraStep = 1
@@ -733,7 +804,7 @@ class MainActivity : AppCompatActivity() {
                 subtitleColorHex = "#DBEAFE",
                 iconText = "🕘",
                 title = "Check-out",
-                subtitle = "Registrar salida (1 foto de confirmación)",
+                subtitle = "Registrar salida (1 foto)",
                 onClick = {
                     isCheckInFlow = false
                     currentCameraStep = 1
@@ -769,9 +840,11 @@ class MainActivity : AppCompatActivity() {
         iconText: String,
         title: String,
         subtitle: String,
+        showChevron: Boolean = true,
         onClick: () -> Unit
     ): View {
         val card = LinearLayout(this).apply {
+            elevation = dp(3).toFloat()
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = roundedDrawable(bgColorHex, dp(18))
@@ -782,13 +855,15 @@ class MainActivity : AppCompatActivity() {
             ).apply {
                 bottomMargin = dp(14)
             }
-            setOnClickListener { onClick() }
+            if (showChevron) setOnClickListener { onClick() }
         }
 
         val iconTv = TextView(this).apply {
             text = iconText
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            setPadding(0, 0, dp(16), 0)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            gravity = Gravity.CENTER
+            background = roundedDrawable("#26FFFFFF", dp(14))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(16) }
         }
 
         val textCol = LinearLayout(this).apply {
@@ -822,7 +897,7 @@ class MainActivity : AppCompatActivity() {
 
         card.addView(iconTv)
         card.addView(textCol)
-        card.addView(chevronTv)
+        if (showChevron) card.addView(chevronTv)
         return card
     }
 
@@ -1045,7 +1120,8 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val flashIndicator = TextView(this).apply {
-            text = if (currentCameraStep >= 3) "⚡ Auto" else "🪞 Fix"
+            text = ""
+            minWidth = dp(40)
             setTextColor(Color.parseColor("#93C5FD"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         }
@@ -1123,32 +1199,24 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(24), dp(24), dp(24), dp(32))
         }
 
-        val lowLightBtn = TextView(this).apply {
-            text = "🌙 Penumbra"
-            setTextColor(Color.parseColor("#94A3B8"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setPadding(dp(12), dp(12), dp(24), dp(12))
-            setOnClickListener {
-                camView.forceLowLightSimulation = !camView.forceLowLightSimulation
-                val state = if (camView.forceLowLightSimulation) "ACTIVADA" else "DESACTIVADA"
-                Toast.makeText(this@MainActivity, "Simulación de foto oscura/borrosa: $state", Toast.LENGTH_SHORT).show()
-            }
+        val leftSpacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
         }
 
         // Botón obturador circular con anillo azul (Screen 4.pdf)
         val shutterBtn = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(78), dp(78))
+            layoutParams = LinearLayout.LayoutParams(dp(78), dp(78)).apply { leftMargin = dp(36); rightMargin = dp(36) }
             background = roundedDrawable("#FFFFFF", dp(39), strokeColor = "#0D6EFD", strokeWidth = dp(5))
             setOnClickListener {
                 val report = camView.captureAndAnalyzePhoto(currentCameraStep)
                 if (report.flashAutoActivated) {
-                    Toast.makeText(this@MainActivity, "⚡ Penumbra detectada: Flash LED activado automáticamente (RF-04)", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "⚡ Poca luz: se activó el flash", Toast.LENGTH_SHORT).show()
                 }
                 if (report.isDark || report.isBlurry) {
                     // RF-04: Validación Previa No Bloqueante
                     AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Asistente Visual de Cámara (RF-04)")
-                        .setMessage("La foto parece borrosa/oscura (Luminancia: ${report.averageLuminance.roundToInt()}). ¿Deseas repetirla?")
+                        .setTitle("La foto salió oscura o borrosa")
+                        .setMessage("Para una buena verificación conviene repetirla. ¿Querés volver a tomarla?")
                         .setPositiveButton("Repetir foto") { _, _ ->
                             camView.forceLowLightSimulation = false
                         }
@@ -1166,12 +1234,14 @@ class MainActivity : AppCompatActivity() {
         val flipBtn = TextView(this).apply {
             text = "🔄"
             setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-            setPadding(dp(28), dp(12), dp(12), dp(12))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            gravity = Gravity.CENTER
+            background = roundedDrawable("#1E3352", dp(26))
+            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
             setOnClickListener { camView.toggleCameraLens() }
         }
 
-        bottomControls.addView(lowLightBtn)
+        bottomControls.addView(leftSpacer)
         bottomControls.addView(shutterBtn)
         bottomControls.addView(flipBtn)
         root.addView(bottomControls)
@@ -1194,20 +1264,22 @@ class MainActivity : AppCompatActivity() {
      */
     private fun showConfirmAttendanceDialog() {
         val input = EditText(this).apply {
-            hint = "Ej: Se recibe puesto sin novedades, luz perimetral sector B dañada"
+            hint = "Ej: Sin novedades"
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
 
         val objName = selectedObjective?.name ?: "Planta Zárate"
-        val gpsNotice = if (isWithinGeofence) {
-            "✅ Verde / Ok: Te encuentras dentro del objetivo $objName"
+        val gpsNotice = if (!hasLocationFix) {
+            "📍 Todavía no tenemos tu ubicación. Podés fichar igual y quedará registrado sin ubicación."
+        } else if (isWithinGeofence) {
+            "✅ Estás dentro del objetivo $objName"
         } else {
-            "⚠️ Ámbar / Advertencia: Estás a ${currentDistanceMeters.roundToInt()} metros fuera del radio asignado (No bloqueante, se etiqueta 'Fuera de Radio')"
+            "⚠️ Estás a ${currentDistanceMeters.roundToInt()} m fuera del radio asignado. Podés fichar igual y quedará registrado."
         }
 
         AlertDialog.Builder(this)
-            .setTitle(if (isCheckInFlow) "Confirmar Check-in (RF-06 / RF-07)" else "Confirmar Check-out")
-            .setMessage("$gpsNotice\n\nObservaciones opcionales del turno:")
+            .setTitle(if (isCheckInFlow) "Confirmar Check-in" else "Confirmar Check-out")
+            .setMessage("$gpsNotice\n\nObservaciones (opcional):")
             .setView(input)
             .setCancelable(false)
             .setPositiveButton("Confirmar Fichaje") { _, _ ->
@@ -1252,7 +1324,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     Toast.makeText(
                         this,
-                        "Fichaje guardado en SQLite encriptado (GUID: ${guid.take(8)}...). Pendiente de sincronización.",
+                        "Sin conexión: fichaje guardado. Se enviará automáticamente.",
                         Toast.LENGTH_LONG
                     ).show()
                     navigateTo(ScreenState.SCREEN_2_HOME)
@@ -1294,14 +1366,8 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val resetBtn = TextView(this).apply {
-            text = "Reiniciar"
-            setTextColor(Color.parseColor("#93C5FD"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setOnClickListener {
-                db.resetPatrolRound()
-                navigateTo(ScreenState.SCREEN_5_PATROL)
-            }
+        val resetBtn = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(1))
         }
         header.addView(backBtn)
         header.addView(titleTv)
@@ -1318,17 +1384,18 @@ class MainActivity : AppCompatActivity() {
         }
         val qrCam = CameraAnalyzerView(this).apply {
             guideMode = GuideOverlayMode.QR_SCANNER
+            onQrDetected = { text -> handleScannedQr(text) }
         }
         activeCameraView = qrCam
         qrCamWrapper.addView(qrCam, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
-        val scanTriggerBtn = TextView(this).apply {
-            text = "📷 Escanear QR del Punto Actual"
+        val scanHint = TextView(this).apply {
+            text = "Apuntá la cámara al código QR del punto"
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            background = roundedDrawable("#0D6EFD", dp(20))
-            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = roundedDrawable("#B3071A33", dp(20))
+            setPadding(dp(16), dp(8), dp(16), dp(8))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1336,22 +1403,19 @@ class MainActivity : AppCompatActivity() {
             ).apply {
                 bottomMargin = dp(12)
             }
-            setOnClickListener {
-                val nextPending = db.getPatrolCheckpoints().firstOrNull { !it.completed }
-                if (nextPending != null) {
-                    promptScanQrCheckpoint(nextPending.id, nextPending.name)
-                } else {
-                    Toast.makeText(this@MainActivity, "¡Todos los puntos (5/5) de la ronda fueron completados!", Toast.LENGTH_SHORT).show()
-                }
-            }
         }
-        qrCamWrapper.addView(scanTriggerBtn)
+        qrCamWrapper.addView(scanHint)
         root.addView(qrCamWrapper)
 
-        // 3. Hoja Blanca Inferior: Puntos de control 3/5 (Screen 5.pdf)
+        // 3. Hoja Blanca Inferior: Puntos de control (solo esquinas superiores redondeadas)
         val bottomSheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedDrawable("#FFFFFF", dp(24))
+            val r = dp(24).toFloat()
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.WHITE)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
             setPadding(dp(22), dp(22), dp(22), dp(16))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
@@ -1394,9 +1458,6 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(14), 0, dp(14))
-                setOnClickListener {
-                    promptScanQrCheckpoint(cp.id, cp.name)
-                }
             }
 
             // Círculo verde con check o círculo gris vacío (Screen 5.pdf)
@@ -1444,7 +1505,6 @@ class MainActivity : AppCompatActivity() {
 
             row.addView(statusCircle)
             row.addView(textCol)
-            row.addView(chevron)
             listCol.addView(row)
 
             val div = View(this).apply {
@@ -1460,24 +1520,50 @@ class MainActivity : AppCompatActivity() {
         return root
     }
 
+    private fun handleScannedQr(rawText: String) {
+        if (currentScreen != ScreenState.SCREEN_5_PATROL || qrDialogOpen) return
+        val code = rawText.trim()
+        val cp = db.getPatrolCheckpoints().firstOrNull { it.qrCode.equals(code, ignoreCase = true) }
+        val now = System.currentTimeMillis()
+        when {
+            cp == null -> {
+                if (now - lastWrongQrAt > 2500) {
+                    lastWrongQrAt = now
+                    Toast.makeText(this, "Este código QR no pertenece a este objetivo.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            cp.completed -> {
+                if (now - lastWrongQrAt > 2500) {
+                    lastWrongQrAt = now
+                    Toast.makeText(this, "Ya registraste \"${cp.name}\" en esta ronda.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            else -> {
+                qrDialogOpen = true
+                activeCameraView?.qrScanningEnabled = false
+                promptScanQrCheckpoint(cp.id, cp.name)
+            }
+        }
+    }
+
     private fun promptScanQrCheckpoint(checkpointId: String, checkpointName: String) {
         val dialogLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(6))
         }
         val incidentInput = EditText(this).apply {
-            hint = "Opcional: Novedad o anomalía (ej. candado roto)"
+            hint = "Novedad (opcional). Ej: candado roto"
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         var attachedAnomalyPhotoPath = ""
         val attachPhotoCheck = CheckBox(this).apply {
-            text = "📷 Adjuntar foto en vivo de la anomalía (RF-13)"
+            text = "📷 Adjuntar foto de la novedad"
             setTextColor(Color.parseColor("#0F172A"))
             setOnCheckedChangeListener { _, isChecked ->
                 if (isChecked) {
                     val report = activeCameraView?.captureAndAnalyzePhoto(1)
                     attachedAnomalyPhotoPath = report?.savedFilePath ?: ""
-                    Toast.makeText(this@MainActivity, "📷 Foto de anomalía capturada del visor en vivo.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "📷 Foto adjuntada.", Toast.LENGTH_SHORT).show()
                 } else {
                     attachedAnomalyPhotoPath = ""
                 }
@@ -1487,11 +1573,13 @@ class MainActivity : AppCompatActivity() {
         dialogLayout.addView(attachPhotoCheck)
 
         AlertDialog.Builder(this)
-            .setTitle("Escanear QR: $checkpointName")
+            .setTitle("Punto escaneado: $checkpointName")
+            .setOnDismissListener {
+                qrDialogOpen = false
+                activeCameraView?.qrScanningEnabled = true
+            }
             .setMessage(
-                "Punto: $checkpointName\n" +
-                        "Timestamp Securizado: ${NtpTimeGuardian.getShortTime()} hs\n" +
-                        "Coordenadas GPS: ${"%.5f".format(currentLat)}, ${"%.5f".format(currentLng)}"
+                "Punto: $checkpointName\nHora: ${NtpTimeGuardian.getShortTime()} hs"
             )
             .setView(dialogLayout)
             .setPositiveButton("Confirmar Escaneo QR") { _, _ ->
@@ -1531,7 +1619,7 @@ class MainActivity : AppCompatActivity() {
                     withinGeofence = isWithinGeofence,
                     mockGpsDetected = isMockGpsDetected,
                     isUnscheduledCoverage = isUnscheduledCoverage,
-                    notes = notes.ifBlank { "Checkpoint QR verificado sin anomalías." },
+                    notes = notes.ifBlank { "Punto verificado sin novedades." },
                     photoFacePath = attachedAnomalyPhotoPath,
                     photoTorsoPath = "",
                     photoBadgePath = "",
@@ -1565,67 +1653,74 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(22), dp(24), dp(22), dp(24))
         }
 
-        val titleTv = TextView(this).apply {
-            text = "👤   Perfil y Sincronización"
-            setTextColor(Color.parseColor("#0F172A"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f)
+        val avatar = TextView(this).apply {
+            text = (activeSession?.fullName ?: "V").trim().take(1).uppercase()
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setPadding(0, 0, 0, dp(18))
+            gravity = Gravity.CENTER
+            background = roundedDrawable("#0D6EFD", dp(48))
+            layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(14)
+            }
         }
-        container.addView(titleTv)
+        container.addView(avatar)
+        container.addView(TextView(this).apply {
+            text = activeSession?.fullName ?: "Vigilador"
+            setTextColor(Color.parseColor("#0F172A"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        })
+        container.addView(TextView(this).apply {
+            text = "Legajo #${activeSession?.legajo ?: ""}"
+            setTextColor(Color.parseColor("#64748B"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, dp(22))
+        })
 
         val infoCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedDrawable("#F8FAFC", dp(16), strokeColor = "#E2E8F0", strokeWidth = dp(1))
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = roundedDrawable("#F8FAFC", dp(18), strokeColor = "#E2E8F0", strokeWidth = dp(1))
+            setPadding(dp(20), dp(10), dp(20), dp(10))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(18)
+                bottomMargin = dp(22)
             }
         }
         val details = listOf(
-            "Vigilador: ${activeSession?.fullName ?: "Juan Pérez"}",
-            "Legajo / ID: #${activeSession?.legajo ?: "12345"} (DNI ${activeSession?.dni ?: "38.291.048"})",
-            "Objetivo Activo: ${selectedObjective?.name ?: "Planta Zárate"}",
-            "Turno: ${activeSession?.shift ?: "Nocturno (22:00 a 06:00)"}",
-            "Motor Local: SQLite Encriptado AES-256-GCM (AndroidKeyStore)",
-            "Reloj Anti-Fraude: ${NtpTimeGuardian.getFormattedTimestamp()} (Monotonic Sync)"
+            "DNI" to (activeSession?.dni ?: "-"),
+            "Objetivo" to (selectedObjective?.name ?: "-"),
+            "Turno" to (activeSession?.shift ?: "-")
         )
-        details.forEach { line ->
-            val tv = TextView(this).apply {
-                text = "•  $line"
-                setTextColor(Color.parseColor("#334155"))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setPadding(0, dp(4), 0, dp(4))
+        details.forEachIndexed { i, (label, value) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(12), 0, dp(12))
             }
-            infoCard.addView(tv)
+            row.addView(TextView(this).apply {
+                text = label
+                setTextColor(Color.parseColor("#64748B"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(TextView(this).apply {
+                text = value
+                setTextColor(Color.parseColor("#0F172A"))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                gravity = Gravity.END
+            })
+            infoCard.addView(row)
+            if (i < details.size - 1) {
+                infoCard.addView(View(this).apply {
+                    setBackgroundColor(Color.parseColor("#E2E8F0"))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+                })
+            }
         }
         container.addView(infoCard)
-
-        // Botón Configurar Base de Datos Supabase
-        container.addView(
-            buildActionCard(
-                bgColorHex = "#0D6EFD",
-                textColorHex = "#FFFFFF",
-                subtitleColorHex = "#DBEAFE",
-                iconText = "🗄️",
-                title = "Conexión Supabase (PostgreSQL)",
-                subtitle = if (SupabaseRepository.isConfigured(this)) "Conectado a ${SupabaseRepository.getSupabaseUrl(this)}" else "Configurar URL y API Key de tu proyecto Supabase",
-                onClick = { showSupabaseConfigDialog() }
-            )
-        )
-
-        // Botón Cambio de Objetivo Imprevisto / Cobertura (Caso Borde Sección 6)
-        container.addView(
-            buildActionCard(
-                bgColorHex = "#F1F5F9",
-                textColorHex = "#0F172A",
-                subtitleColorHex = "#64748B",
-                iconText = "🏢",
-                title = "Cambiar Objetivo / Cobertura",
-                subtitle = "Seleccionar objetivo alternativo (Caso Borde Sección 6)",
-                onClick = { showOperationalMenuDialog() }
-            )
-        )
 
         // Botón Cerrar Sesión con validación de datos pendientes (Caso Borde Sección 6)
         container.addView(
@@ -1635,7 +1730,7 @@ class MainActivity : AppCompatActivity() {
                 subtitleColorHex = "#B91C1C",
                 iconText = "🚪",
                 title = "Cerrar sesión",
-                subtitle = "Valida cola local pendiente antes de salir",
+                subtitle = "Salir de tu cuenta",
                 onClick = { handleLogoutWithPendingCheck() }
             )
         )
@@ -1678,92 +1773,6 @@ class MainActivity : AppCompatActivity() {
             activeSession = null
             navigateTo(ScreenState.SCREEN_1_LOGIN)
         }
-    }
-
-    private fun showSupabaseConfigDialog() {
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(8))
-        }
-        val urlInput = EditText(this).apply {
-            hint = "https://tu-proyecto.supabase.co"
-            setText(SupabaseRepository.getSupabaseUrl(this@MainActivity))
-        }
-        val keyInput = EditText(this).apply {
-            hint = "Supabase Anon Key (eyJhbGci...)"
-            setText(SupabaseRepository.getSupabaseAnonKey(this@MainActivity))
-        }
-        layout.addView(TextView(this).apply { text = "Supabase Project URL:" })
-        layout.addView(urlInput)
-        layout.addView(TextView(this).apply {
-            text = "Supabase Anon Public Key:"
-            setPadding(0, dp(10), 0, 0)
-        })
-        layout.addView(keyInput)
-
-        AlertDialog.Builder(this)
-            .setTitle("Base de Datos Central Supabase")
-            .setMessage("Conecta el APK Android y el Backoffice Web a la misma base PostgreSQL en Supabase.")
-            .setView(layout)
-            .setPositiveButton("Guardar y Sincronizar") { _, _ ->
-                SupabaseRepository.saveConfig(this, urlInput.text.toString(), keyInput.text.toString())
-                NtpTimeGuardian.syncWithServerAsync(this, urlInput.text.toString())
-                SupabaseRepository.syncPendingQueueAsync(this, db) { _, msg ->
-                    runOnUiThread {
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                        navigateTo(currentScreen)
-                    }
-                }
-            }
-            .setNegativeButton("Cerrar", null)
-            .show()
-    }
-
-    private fun showOperationalMenuDialog() {
-        val objectives = db.getAllObjectives()
-        val options = mutableListOf<String>()
-        objectives.forEach { obj ->
-            options.add("📍 Objetivo: ${obj.name} (Radio ${obj.radiusMeters}m)")
-        }
-        options.add("📡 Simular GPS En Rango (14m - Verde OK)")
-        options.add("⚠️ Simular GPS Fuera de Radio (215m - Ámbar)")
-        options.add("🏢 Simular Subsuelo Sin Señal GPS (Bajo Techo)")
-
-        AlertDialog.Builder(this)
-            .setTitle("Control Operativo y Geocerca (RF-07 / Sección 6)")
-            .setItems(options.toTypedArray()) { _, which ->
-                if (which < objectives.size) {
-                    val chosen = objectives[which]
-                    selectedObjective = chosen
-                    isUnscheduledCoverage = chosen.id != (activeSession?.assignedObjectiveId ?: "OBJ-001")
-                    currentLat = chosen.lat + 0.00008
-                    currentLng = chosen.lng + 0.00008
-                    isIndoorNoGpsMode = false
-                    recalculateGeofenceDistance()
-                } else {
-                    val obj = selectedObjective ?: objectives.first()
-                    when (which - objectives.size) {
-                        0 -> {
-                            isIndoorNoGpsMode = false
-                            currentLat = obj.lat + 0.00008
-                            currentLng = obj.lng + 0.00008
-                            recalculateGeofenceDistance()
-                        }
-                        1 -> {
-                            isIndoorNoGpsMode = false
-                            currentLat = obj.lat + 0.0021
-                            currentLng = obj.lng + 0.0015
-                            recalculateGeofenceDistance()
-                        }
-                        2 -> {
-                            isIndoorNoGpsMode = true
-                            recalculateGeofenceDistance()
-                        }
-                    }
-                }
-                navigateTo(ScreenState.SCREEN_2_HOME)
-            }
-            .show()
     }
 
     // =========================================================================
