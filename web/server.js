@@ -15,7 +15,8 @@ const url = require('url');
 const crypto = require('crypto');
 
 const PORT = 3000;
-const DB_FILE = path.join(__dirname, 'supabase', 'realtime_store.json');
+const ROOT_DIR = path.join(__dirname, '..');
+const DB_FILE = path.join(ROOT_DIR, 'supabase', 'realtime_store.json');
 const CONFIG_FILE = path.join(__dirname, 'server.config.local.json');
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
@@ -27,14 +28,14 @@ function loadConfig() {
     const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
     if (cfg.user && cfg.password) return cfg;
   } catch (_) {}
-  console.error('\n[SG-Guard] Falta el archivo server.config.local.json con { "user": "...", "password": "..." }.');
+  console.error('\n[SG-Guard] Falta el archivo web/server.config.local.json con { "user": "...", "password": "..." }.');
   console.error('[SG-Guard] El servidor no inicia sin credenciales de supervisor.\n');
   process.exit(1);
 }
 
 function loadPublishableKey() {
   try {
-    const env = fs.readFileSync(path.join(__dirname, '.env.local'), 'utf8');
+    const env = fs.readFileSync(path.join(ROOT_DIR, '.env.local'), 'utf8');
     const m = env.match(/NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY\s*=\s*(.+)/);
     return m ? m[1].trim() : '';
   } catch (_) {
@@ -268,19 +269,31 @@ const server = http.createServer((req, res) => {
     res.end('Bad request');
     return;
   }
-  const fullPath = path.resolve(__dirname, '.' + safePath);
-
-  // Solo se publican index.html y las carpetas css/, js/ y apk/.
-  const relPath = path.relative(__dirname, fullPath).split(path.sep).join('/');
-  const isPublicPath = relPath === 'index.html' || /^(css|js|apk)\//.test(relPath);
-  if (!isPublicPath) {
-    res.writeHead(404);
-    res.end('Not found');
-    return;
+  let fullPath;
+  let isIndex = false;
+  if (safePath.startsWith('/apk/')) {
+    const apkDir = path.join(ROOT_DIR, 'apk');
+    fullPath = path.resolve(apkDir, safePath.slice('/apk/'.length));
+    const relApk = path.relative(apkDir, fullPath).split(path.sep).join('/');
+    if (relApk.startsWith('..') || !relApk.endsWith('.apk')) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+  } else {
+    fullPath = path.resolve(__dirname, '.' + safePath);
+    const relPath = path.relative(__dirname, fullPath).split(path.sep).join('/');
+    isIndex = relPath === 'index.html';
+    const isPublicPath = isIndex || /^(css|js)\//.test(relPath);
+    if (!isPublicPath) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
   }
 
   if (!isAuthenticated(req)) {
-    if (relPath === 'index.html') {
+    if (isIndex) {
       res.writeHead(302, { Location: '/login' });
       res.end();
     } else {
