@@ -10,12 +10,16 @@ android {
 
     defaultConfig {
         applicationId = "com.sgguard.app"
-        minSdk = 28 // Android 9.0+ según Sección 5 del PDF
+        minSdk = 28
         targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     buildTypes {

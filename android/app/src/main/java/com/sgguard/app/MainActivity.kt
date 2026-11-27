@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         if (activeSession != null) {
             selectedObjective = objectives.find { it.id == activeSession?.assignedObjectiveId } ?: objectives.firstOrNull()
             navigateTo(ScreenState.SCREEN_2_HOME)
+            refreshObjectivesFromServer()
         } else {
             navigateTo(ScreenState.SCREEN_1_LOGIN)
         }
@@ -106,6 +107,27 @@ class MainActivity : AppCompatActivity() {
         requestAppPermissionsIfNeeded()
         startLiveGpsTracking()
         registerAutoBackgroundSyncOnReconnect()
+    }
+
+    private fun refreshObjectivesFromServer() {
+        val sess = activeSession ?: return
+        SupabaseRepository.syncObjectivesAndCheckpointsAsync(
+            context = this,
+            db = db,
+            targetObjectiveId = sess.assignedObjectiveId,
+            targetObjectiveName = sess.assignedObjectiveName
+        ) {
+            runOnUiThread {
+                val updated = db.getAllObjectives()
+                selectedObjective = updated.find {
+                    it.id == sess.assignedObjectiveId || it.name.equals(sess.assignedObjectiveName, ignoreCase = true)
+                } ?: updated.firstOrNull()
+                recalculateGeofenceDistance()
+                if (currentScreen == ScreenState.SCREEN_2_HOME || currentScreen == ScreenState.SCREEN_5_PATROL) {
+                    navigateTo(currentScreen)
+                }
+            }
+        }
     }
 
     // Sincronización automática en segundo plano en cuanto el dispositivo
@@ -538,6 +560,7 @@ class MainActivity : AppCompatActivity() {
                             val objs = db.getAllObjectives()
                             selectedObjective = objs.find { it.id == session.assignedObjectiveId } ?: objs.firstOrNull()
                             recalculateGeofenceDistance()
+                            refreshObjectivesFromServer()
                             Toast.makeText(this@MainActivity, "¡Bienvenido, ${session.fullName}!", Toast.LENGTH_SHORT).show()
                             navigateTo(ScreenState.SCREEN_2_HOME)
                         } else {

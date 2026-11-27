@@ -9,7 +9,7 @@ import android.util.Base64
 import com.sgguard.app.data.GuardOfflineDatabase
 import com.sgguard.app.data.GuardSession
 import com.sgguard.app.data.HistoryRecord
-import com.sgguard.app.security.CryptoManager
+import com.sgguard.app.data.ObjectiveTarget
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -19,32 +19,33 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-// Conector REST oficial con Supabase (PostgreSQL + Realtime) con soporte
+// Conector REST y Storage hacia Supabase PostgreSQL
 object SupabaseRepository {
-    private const val PREFS_NAME = "sgguard_supabase_config"
+    private const val PREFS_NAME = "sgguard_supabase_prefs"
     private const val KEY_URL = "supabase_url"
     private const val KEY_ANON = "supabase_anon_key"
+    private const val STORAGE_BUCKET = "evidence-photos"
+
     private const val DEFAULT_SUPABASE_URL = "https://cizfsnatlsxlonjshcts.supabase.co"
-    private const val DEFAULT_SUPABASE_KEY = "sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-"
+    private const val DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_tziSAAMYJq37zr1qfwQXgg_55Z-eTK-"
 
     fun getSupabaseUrl(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val saved = prefs.getString(KEY_URL, "") ?: ""
+        val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_URL, "")?.trim()?.trimEnd('/') ?: ""
         return if (saved.startsWith("https://")) saved else DEFAULT_SUPABASE_URL
     }
 
     fun getSupabaseAnonKey(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val enc = prefs.getString(KEY_ANON, "") ?: ""
-        val dec = if (enc.isNotEmpty()) CryptoManager.decrypt(enc) else ""
-        return if (dec.isNotBlank()) dec else DEFAULT_SUPABASE_KEY
+        val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ANON, "")?.trim() ?: ""
+        return saved.ifBlank { DEFAULT_SUPABASE_ANON_KEY }
     }
 
     fun saveConfig(context: Context, url: String, anonKey: String) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_URL, url.trim().removeSuffix("/"))
-            .putString(KEY_ANON, CryptoManager.encrypt(anonKey.trim()))
+            .putString(KEY_URL, url.trim().trimEnd('/'))
+            .putString(KEY_ANON, anonKey.trim())
             .apply()
     }
 
@@ -60,7 +61,7 @@ object SupabaseRepository {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    // Autentica al vigilador contra la tabla `guards` de Supabase PostgreSQL
+    // Autentica contra la RPC segura (bcrypt) con respaldo para esquemas previos
     fun authenticateGuardAsync(
         context: Context,
         empIdOrDni: String,
@@ -69,12 +70,59 @@ object SupabaseRepository {
     ) {
         Thread {
             if (!isNetworkAvailable(context)) {
-                onResult(null, "Necesitas conexión a internet para el primer inicio de sesión con tus datos de la Web.")
+                onResult(null, "Necesitas conexión a internet para el primer inicio de sesión.")
                 return@Thread
             }
+            val baseUrl = getSupabaseUrl(context)
+            val anonKey = getSupabaseAnonKey(context)
+
+            // 1. Intentar login seguro por RPC (no expone password_hash)
             try {
-                val baseUrl = getSupabaseUrl(context)
-                val anonKey = getSupabaseAnonKey(context)
+                val rpcConn = (URL("$baseUrl/rest/v1/rpc/authenticate_guard").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 7000
+                    readTimeout = 7000
+                    doOutput = true
+                    if (anonKey.isNotBlank()) {
+                        setRequestProperty("apikey", anonKey)
+                        setRequestProperty("Authorization", "Bearer $anonKey")
+                    }
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val reqBody = JSONObject().apply {
+                    put("p_identifier", empIdOrDni.trim())
+                    put("p_password", password.trim())
+                }
+                OutputStreamWriter(rpcConn.outputStream, Charsets.UTF_8).use {
+                    it.write(reqBody.toString())
+                    it.flush()
+                }
+                val code = rpcConn.responseCode
+                if (code in 200..299) {
+                    val body = rpcConn.inputStream.bufferedReader().use { it.readText() }
+                    rpcConn.disconnect()
+                    val json = JSONObject(body)
+                    if (json.optBoolean("ok", false)) {
+                        val g = json.getJSONObject("guard")
+                        onResult(buildGuardSession(g, empIdOrDni), null)
+                    } else {
+                        onResult(null, json.optString("error", "Credenciales incorrectas."))
+                    }
+                    return@Thread
+                }
+                rpcConn.disconnect()
+                // Si no es 404 (funcion inexistente), no hacer fallback silencioso
+                if (code != 404) {
+                    onResult(null, "Error HTTP $code al validar el acceso.")
+                    return@Thread
+                }
+            } catch (e: Exception) {
+                onResult(null, "Error de red al verificar tus datos: ${e.message}")
+                return@Thread
+            }
+
+            // 2. Respaldo si todavía no se ejecutó la migración SQL de authenticate_guard
+            try {
                 val endpoint = "$baseUrl/rest/v1/guards?select=*"
                 val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -88,6 +136,7 @@ object SupabaseRepository {
                 val code = conn.responseCode
                 if (code in 200..299) {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
                     val arr = JSONArray(body)
                     val cleanInput = empIdOrDni.trim().replace(".", "")
                     var matchedObj: JSONObject? = null
@@ -100,69 +149,191 @@ object SupabaseRepository {
                             break
                         }
                     }
-                    conn.disconnect()
-
                     if (matchedObj == null) {
-                        onResult(null, "No se encontró el Legajo/DNI '$empIdOrDni'. Primero date de alta en la Web (Personal) y guardá el vigilador.")
+                        onResult(null, "No se encontró el Legajo/DNI '$empIdOrDni'. Primero date de alta en la Web (Personal).")
                         return@Thread
                     }
-
                     val expectedPwd = matchedObj.optString("password_hash", "123456").ifBlank { "123456" }
                     if (password.trim() != expectedPwd) {
                         onResult(null, "Contraseña incorrecta para el legajo ${matchedObj.optString("legajo")}.")
                         return@Thread
                     }
-
-                    val objName = matchedObj.optString("objective_name", "Planta Zárate").ifBlank { "Planta Zárate" }
-                    val objId = when {
-                        objName.contains("Casa", ignoreCase = true) -> "OBJ-005"
-                objName.contains("Oficina", ignoreCase = true) -> "OBJ-002"
-                        objName.contains("Campana", ignoreCase = true) -> "OBJ-003"
-                        else -> "OBJ-001"
-                    }
-
-                    val session = GuardSession(
-                        legajo = matchedObj.optString("legajo", empIdOrDni.trim()),
-                        dni = matchedObj.optString("dni", ""),
-                        fullName = matchedObj.optString("full_name", "Vigilador"),
-                        assignedObjectiveId = objId,
-                        assignedObjectiveName = objName,
-                        shift = matchedObj.optString("shift", "Nocturno (22:00 a 06:00)"),
-                        encryptedToken = "JWT_OFFLINE_${UUID.randomUUID()}"
-                    )
-                    onResult(session, null)
+                    onResult(buildGuardSession(matchedObj, empIdOrDni), null)
                 } else {
                     conn.disconnect()
-                    onResult(null, "Error HTTP $code al consultar la tabla 'guards' en Supabase.")
+                    onResult(null, "Error HTTP $code al consultar la tabla 'guards'.")
                 }
             } catch (e: Exception) {
-                onResult(null, "Error de red al verificar tus datos en Supabase: ${e.message}")
+                onResult(null, "Error de red al verificar tus datos: ${e.message}")
             }
         }.start()
     }
 
-    // Convierte una foto capturada en el celular a Data URI JPEG compacta
-    private fun encodePhotoFileToDataUri(filePath: String, quality: Int): String {
+    private fun buildGuardSession(obj: JSONObject, fallbackId: String): GuardSession {
+        val objName = obj.optString("objective_name", "Casa de Pruebas").ifBlank { "Casa de Pruebas" }
+        val explicitId = obj.optString("current_objective_id", "").takeIf { it.isNotBlank() && it != "null" }
+        val objId = explicitId ?: when {
+            objName.contains("Casa", ignoreCase = true) -> "OBJ-005"
+            objName.contains("Oficina", ignoreCase = true) -> "OBJ-002"
+            objName.contains("Campana", ignoreCase = true) -> "OBJ-003"
+            else -> "OBJ-001"
+        }
+        return GuardSession(
+            legajo = obj.optString("legajo", fallbackId.trim()),
+            dni = obj.optString("dni", ""),
+            fullName = obj.optString("full_name", "Vigilador"),
+            assignedObjectiveId = objId,
+            assignedObjectiveName = objName,
+            shift = obj.optString("shift", "Tarde (14:00 a 22:00)"),
+            encryptedToken = "JWT_OFFLINE_${UUID.randomUUID()}"
+        )
+    }
+
+    // Descarga objetivos, geocercas y puntos QR desde Supabase y actualiza SQLite
+    fun syncObjectivesAndCheckpointsAsync(
+        context: Context,
+        db: GuardOfflineDatabase,
+        targetObjectiveId: String?,
+        targetObjectiveName: String?,
+        onSynced: (() -> Unit)? = null
+    ) {
+        Thread {
+            if (!isNetworkAvailable(context)) return@Thread
+            val baseUrl = getSupabaseUrl(context)
+            val anonKey = getSupabaseAnonKey(context)
+            if (!baseUrl.startsWith("http")) return@Thread
+            try {
+                val conn = (URL("$baseUrl/rest/v1/objectives?select=*").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    if (anonKey.isNotBlank()) {
+                        setRequestProperty("apikey", anonKey)
+                        setRequestProperty("Authorization", "Bearer $anonKey")
+                    }
+                }
+                if (conn.responseCode in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    val arr = JSONArray(body)
+                    val parsed = mutableListOf<ObjectiveTarget>()
+                    var matchedCheckpoints: List<Pair<String, String>>? = null
+
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val id = o.optString("id", "").trim()
+                        val name = o.optString("name", "").trim()
+                        if (id.isBlank() || name.isBlank()) continue
+                        parsed.add(
+                            ObjectiveTarget(
+                                id = id,
+                                name = name,
+                                address = o.optString("address", ""),
+                                lat = o.optDouble("lat", 0.0),
+                                lng = o.optDouble("lng", 0.0),
+                                radiusMeters = o.optInt("geofence_radius", 100)
+                            )
+                        )
+                        val matchesId = !targetObjectiveId.isNullOrBlank() && id.equals(targetObjectiveId, ignoreCase = true)
+                        val matchesName = !targetObjectiveName.isNullOrBlank() && name.equals(targetObjectiveName, ignoreCase = true)
+                        if (matchesId || matchesName) {
+                            val cpArr = o.optJSONArray("checkpoints_json")
+                            if (cpArr != null && cpArr.length() > 0) {
+                                val list = mutableListOf<Pair<String, String>>()
+                                for (j in 0 until cpArr.length()) {
+                                    val cp = cpArr.getJSONObject(j)
+                                    val cpName = cp.optString("name", "").replace(Regex("^\\d+\\s*-\\s*"), "").trim()
+                                    val cpQr = cp.optString("qr", "").trim()
+                                    if (cpName.isNotBlank() && cpQr.isNotBlank()) {
+                                        list.add(cpName to cpQr)
+                                    }
+                                }
+                                if (list.isNotEmpty()) matchedCheckpoints = list
+                            }
+                        }
+                    }
+                    if (parsed.isNotEmpty()) {
+                        db.upsertObjectivesFromServer(parsed)
+                    }
+                    if (matchedCheckpoints != null) {
+                        db.syncPatrolCheckpointsFromServer(matchedCheckpoints)
+                    }
+                    onSynced?.invoke()
+                } else {
+                    conn.disconnect()
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    // Sube la foto comprimida a Supabase Storage y devuelve la URL pública (o Data URI si Storage no está habilitado)
+    private fun uploadPhotoOrFallbackDataUri(
+        baseUrl: String,
+        anonKey: String,
+        filePath: String,
+        objectPath: String,
+        quality: Int
+    ): String {
         if (filePath.isBlank()) return ""
         return try {
             val file = File(filePath)
             if (!file.exists()) return ""
             val rawBmp = BitmapFactory.decodeFile(file.absolutePath) ?: return ""
-            val maxDim = 420
+            val maxDim = 800
             val ratio = minOf(maxDim.toFloat() / rawBmp.width, maxDim.toFloat() / rawBmp.height, 1f)
             val targetW = (rawBmp.width * ratio).toInt().coerceAtLeast(1)
             val targetH = (rawBmp.height * ratio).toInt().coerceAtLeast(1)
             val scaled = Bitmap.createScaledBitmap(rawBmp, targetW, targetH, true)
             val baos = ByteArrayOutputStream()
             scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
-            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-            "data:image/jpeg;base64,$b64"
+            val jpegBytes = baos.toByteArray()
+
+            // 1. Intentar subida a Supabase Storage
+            try {
+                val uploadUrl = "$baseUrl/storage/v1/object/$STORAGE_BUCKET/$objectPath"
+                val conn = (URL(uploadUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    doOutput = true
+                    if (anonKey.isNotBlank()) {
+                        setRequestProperty("apikey", anonKey)
+                        setRequestProperty("Authorization", "Bearer $anonKey")
+                    }
+                    setRequestProperty("Content-Type", "image/jpeg")
+                    setRequestProperty("x-upsert", "true")
+                }
+                conn.outputStream.use {
+                    it.write(jpegBytes)
+                    it.flush()
+                }
+                val code = conn.responseCode
+                conn.disconnect()
+                if (code in 200..299) {
+                    return "$baseUrl/storage/v1/object/public/$STORAGE_BUCKET/$objectPath"
+                }
+            } catch (_: Exception) {
+            }
+
+            // 2. Respaldo compacto Base64 si el bucket aún no existe
+            val fallbackDim = 420
+            val fRatio = minOf(fallbackDim.toFloat() / rawBmp.width, fallbackDim.toFloat() / rawBmp.height, 1f)
+            val fScaled = Bitmap.createScaledBitmap(
+                rawBmp,
+                (rawBmp.width * fRatio).toInt().coerceAtLeast(1),
+                (rawBmp.height * fRatio).toInt().coerceAtLeast(1),
+                true
+            )
+            val fBaos = ByteArrayOutputStream()
+            fScaled.compress(Bitmap.CompressFormat.JPEG, quality, fBaos)
+            "data:image/jpeg;base64," + Base64.encodeToString(fBaos.toByteArray(), Base64.NO_WRAP)
         } catch (_: Exception) {
             ""
         }
     }
 
-    // Sincroniza la cola local SQLite con Supabase PostgreSQL en segundo plano
+    // Sincroniza la cola local SQLite con Supabase en segundo plano
     fun syncPendingQueueAsync(
         context: Context,
         db: GuardOfflineDatabase,
@@ -172,7 +343,7 @@ object SupabaseRepository {
         Thread {
             val pending = db.getPendingSyncRecords()
             if (!isNetworkAvailable(context)) {
-                onComplete(0, "Sin conexión a red. ${pending.size} registros permanecen resguardados en SQLite encriptado.")
+                onComplete(0, "Sin conexión. ${pending.size} registros guardados en el dispositivo.")
                 return@Thread
             }
 
@@ -180,7 +351,6 @@ object SupabaseRepository {
             val anonKey = getSupabaseAnonKey(context)
             var syncedCount = 0
 
-            // Acumulación de 20+ Marcaciones Locales -> Prioridad alta a metadatos JSON livianos
             if (pending.size >= 20 && baseUrl.startsWith("http")) {
                 for (record in pending) {
                     pushRecordWithExponentialBackoff(baseUrl, anonKey, record, includePhotos = false)
@@ -208,14 +378,10 @@ object SupabaseRepository {
                 }
             }
 
-            val msg = if (baseUrl.startsWith("http")) {
-                if (syncedCount > 0) {
-                    "Se subieron $syncedCount registros en tiempo real a PostgreSQL (Supabase) y ya son visibles en la Web."
-                } else {
-                    "Sincronizado con PostgreSQL (Supabase)."
-                }
+            val msg = if (syncedCount > 0) {
+                "Se enviaron $syncedCount registros correctamente."
             } else {
-                "Cola local procesada ($syncedCount registros). Configura la URL de Supabase para enviarlos a la Web en tiempo real."
+                "Todo sincronizado."
             }
             onComplete(syncedCount, msg)
         }.start()
@@ -257,7 +423,7 @@ object SupabaseRepository {
                 JSONObject().apply {
                     put("id", record.id)
                     put("guid", record.guid)
-                    put("round_id", "RND-ZAR-N1")
+                    put("round_id", "RND-${record.objectiveId}")
                     put("checkpoint_id", record.id)
                     put("checkpoint_name", record.subtitle.removePrefix("Punto: "))
                     put("qr_hash", "QR-${record.id}")
@@ -273,11 +439,11 @@ object SupabaseRepository {
                     put("approval_status", "APROBADO")
                 }
             } else {
-                // Compresión diferenciada (82-85% Rostro y Credencial, 60% Torso y Calzado)
-                val faceDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoFacePath, 82) else ""
-                val torsoDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoTorsoPath, 60) else ""
-                val badgeDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoBadgePath, 82) else ""
-                val bootsDataUri = if (includePhotos) encodePhotoFileToDataUri(record.photoBootsPath, 60) else ""
+                val prefix = "checkins/${record.legajo}/${record.guid}"
+                val faceUrl = if (includePhotos) uploadPhotoOrFallbackDataUri(baseUrl, anonKey, record.photoFacePath, "${prefix}_face.jpg", 82) else ""
+                val torsoUrl = if (includePhotos) uploadPhotoOrFallbackDataUri(baseUrl, anonKey, record.photoTorsoPath, "${prefix}_torso.jpg", 60) else ""
+                val badgeUrl = if (includePhotos) uploadPhotoOrFallbackDataUri(baseUrl, anonKey, record.photoBadgePath, "${prefix}_badge.jpg", 82) else ""
+                val bootsUrl = if (includePhotos) uploadPhotoOrFallbackDataUri(baseUrl, anonKey, record.photoBootsPath, "${prefix}_boots.jpg", 60) else ""
 
                 JSONObject().apply {
                     put("id", record.id)
@@ -297,10 +463,10 @@ object SupabaseRepository {
                     put("within_geofence", record.withinGeofence)
                     put("geofence_status", if (record.withinGeofence) "DENTRO_DE_RADIO" else "FUERA_DE_RADIO")
                     put("mock_location_detected", record.mockGpsDetected)
-                    put("photo_face", faceDataUri)
-                    put("photo_torso", torsoDataUri)
-                    put("photo_badge", badgeDataUri)
-                    put("photo_boots", bootsDataUri)
+                    put("photo_face", faceUrl)
+                    put("photo_torso", torsoUrl)
+                    put("photo_badge", badgeUrl)
+                    put("photo_boots", bootsUrl)
                     put("notes", record.notes)
                     put("review_status", "PENDIENTE")
                 }
@@ -316,7 +482,6 @@ object SupabaseRepository {
                     setRequestProperty("Authorization", "Bearer $anonKey")
                 }
                 setRequestProperty("Content-Type", "application/json")
-                // Idempotencia en Sincronización
                 setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal")
             }
 
@@ -328,7 +493,7 @@ object SupabaseRepository {
             val code = conn.responseCode
             conn.disconnect()
             code in 200..299
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         }
     }

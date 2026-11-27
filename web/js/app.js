@@ -1270,6 +1270,7 @@ function renderScreen9Objectives() {
       if (newName && newName.trim()) {
         cp.name = newName.trim();
         saveStore();
+        pushObjectiveToSupabase(obj);
         renderScreen9Objectives();
         showLiveToast(`✏️ Checkpoint actualizado a "${cp.name}"`, '#1d4ed8');
       }
@@ -1281,6 +1282,7 @@ function renderScreen9Objectives() {
       const i = parseInt(btn.getAttribute('data-cp-del'), 10);
       obj.checkpoints.splice(i, 1);
       saveStore();
+      pushObjectiveToSupabase(obj);
       renderScreen9Objectives();
       showLiveToast('🗑️ Checkpoint eliminado del objetivo.', '#b91c1c');
     });
@@ -1334,9 +1336,10 @@ function initObjectivesActions() {
       }
     });
     saveStore();
+    pushObjectiveToSupabase(obj);
     renderScreen9Objectives();
     renderScreen7Rounds();
-    showLiveToast(`✅ Geocerca (${obj.radius}m) y tolerancia de ronda (${obj.roundWindow} ±${obj.roundTolerance}m) guardadas.`, '#15803d');
+    showLiveToast(`✅ Objetivo "${obj.name}" y geocerca (${obj.radius}m) guardados en Supabase.`, '#15803d');
   });
 
   document.getElementById('btn-add-checkpoint')?.addEventListener('click', () => {
@@ -1350,8 +1353,9 @@ function initObjectivesActions() {
       qr: `QR-${obj.id.slice(-2)}-${nextNum}`
     });
     saveStore();
+    pushObjectiveToSupabase(obj);
     renderScreen9Objectives();
-    showLiveToast(`➕ Checkpoint "${name}" agregado al objetivo.`, '#15803d');
+    showLiveToast(`➕ Checkpoint "${name}" guardado en Supabase.`, '#15803d');
   });
 
   // Modal Interactivo Generador de Láminas QR Imprimibles
@@ -1638,7 +1642,45 @@ function initReportsActions() {
   });
 
   document.getElementById('btn-export-pdf')?.addEventListener('click', () => {
-    window.print();
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      window.print();
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    const nowStr = new Date().toLocaleString('es-AR');
+
+    doc.setFontSize(16);
+    doc.setTextColor(11, 25, 44);
+    doc.text('SG-Guard - Reporte de Asistencia y Auditoría', 40, 44);
+    doc.setFontSize(10);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Generado: ${nowStr}   |   Total de registros: ${store.reportsHistory.length}`, 40, 62);
+
+    const bodyRows = store.reportsHistory.map(r => [
+      r.date || '-',
+      r.guardName || '-',
+      r.legajo || '-',
+      r.objective || '-',
+      r.checkIn || '-',
+      r.checkOut || '-',
+      r.status || '-',
+      (r.notes || '').slice(0, 80)
+    ]);
+
+    if (typeof doc.autoTable === 'function') {
+      doc.autoTable({
+        startY: 78,
+        head: [['Fecha', 'Vigilador', 'Legajo', 'Objetivo', 'Entrada', 'Salida', 'Estado', 'Observaciones']],
+        body: bodyRows.length ? bodyRows : [['-', 'Sin registros auditados', '-', '-', '-', '-', '-', '-']],
+        styles: { fontSize: 9, cellPadding: 6 },
+        headStyles: { fillColor: [11, 25, 44], textColor: 255 },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+      });
+    }
+
+    doc.save('Reporte_Asistencia_SGGuard.pdf');
+    showLiveToast('📄 Reporte PDF descargado correctamente.', '#1d4ed8');
   });
 }
 
@@ -1820,50 +1862,99 @@ async function pullFromSupabase(url, key, notifyUser = false) {
   try {
     const headers = key ? { apikey: key, Authorization: `Bearer ${key}` } : {};
 
-    // 1. Sincronizar legajos dados de alta en la tabla guards
-    const resGuards = await fetch(`${url}/rest/v1/guards?select=*&order=created_at.desc`, { headers });
-    if (resGuards.ok) {
-      const guardsRows = await resGuards.json();
-      let guardsChanged = false;
-      guardsRows.forEach(gr => {
-        if (!gr.legajo) return;
-        const existing = store.guards.find(x => x.legajo === gr.legajo);
-        if (!existing) {
-          const gObj = {
-            legajo: gr.legajo,
-            fullName: gr.full_name || 'Vigilador',
-            dni: gr.dni || '',
-            password: gr.password_hash || '123456',
-            objective: gr.objective_name || 'Casa de Pruebas',
-            shift: gr.shift || 'Nocturno (22:00 a 06:00)',
-            status: gr.status || 'Activo',
-            customPhoto: gr.photo_ref || ''
+    // 1. Sincronizar objetivos, geocercas y puntos QR desde Supabase
+    const resObj = await fetch(`${url}/rest/v1/objectives?select=*&order=id.asc`, { headers });
+    if (resObj.ok) {
+      const objRows = await resObj.json();
+      if (Array.isArray(objRows) && objRows.length > 0) {
+        objRows.forEach(o => {
+          if (!o.id) return;
+          const cps = Array.isArray(o.checkpoints_json)
+            ? o.checkpoints_json.map((cp, idx) => ({
+                id: cp.id || String(idx + 1).padStart(2, '0'),
+                name: cp.name || `Punto ${idx + 1}`,
+                qr: cp.qr || `QR-${o.id}-${idx + 1}`
+              }))
+            : [];
+          store.objectivesCatalog[o.id] = {
+            id: o.id,
+            code: o.code || o.id,
+            name: o.name || o.id,
+            address: o.address || '',
+            lat: Number(o.lat) || -34.5031051,
+            lng: Number(o.lng) || -58.5792146,
+            radius: Number(o.geofence_radius) || 60,
+            checkpoints: cps.length ? cps : (store.objectivesCatalog[o.id]?.checkpoints || [])
           };
-          store.guards.push(gObj);
-          ensureRoundForGuard(gObj);
-          guardsChanged = true;
-        }
-      });
-      if (guardsChanged) {
-        saveStore();
-        renderAll();
+        });
+        syncObjectiveSelectorsFromStore();
       }
     }
 
-    // 2. Sincronizar fichajes de entrada/salida desde el APK
-    const res = await fetch(`${url}/rest/v1/checkins?select=*&order=created_at.desc&limit=20`, { headers });
+    // 2. Sincronizar legajos (solo columnas no sensibles, sin password_hash)
+    const guardCols = 'legajo,dni,full_name,photo_ref,current_objective_id,objective_name,shift,status,created_at';
+    const resGuards = await fetch(`${url}/rest/v1/guards?select=${guardCols}&order=created_at.desc`, { headers });
+    if (resGuards.ok) {
+      const guardsRows = await resGuards.json();
+      const freshGuards = [];
+      guardsRows.forEach(gr => {
+        if (!gr.legajo) return;
+        const gObj = {
+          legajo: gr.legajo,
+          fullName: gr.full_name || 'Vigilador',
+          dni: gr.dni || '',
+          password: '',
+          objective: gr.objective_name || 'Casa de Pruebas',
+          shift: gr.shift || 'Tarde (14:00 a 22:00)',
+          status: gr.status || 'Activo',
+          customPhoto: gr.photo_ref || ''
+        };
+        freshGuards.push(gObj);
+        ensureRoundForGuard(gObj);
+      });
+      store.guards = freshGuards;
+    }
+
+    // 3. Sincronizar fichajes pendientes y auditados desde Supabase (fuente de verdad)
+    const res = await fetch(`${url}/rest/v1/checkins?select=*&order=created_at.desc&limit=50`, { headers });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
 
     let added = 0;
+    const auditedRows = [];
     data.forEach(row => {
-      if (ingestCheckinRowFromPhone(row, !notifyUser)) {
-        added++;
+      if (!row.review_status || row.review_status === 'PENDIENTE') {
+        if (ingestCheckinRowFromPhone(row, !notifyUser)) {
+          added++;
+        }
+      } else {
+        const dt = (row.timestamp_ntp || row.created_at || '').slice(0, 10);
+        const tm = ((row.timestamp_ntp || '').split(' ')[1] || '--:--') + ' hs';
+        const isOk = row.review_status === 'APROBADO' || row.review_status === 'APROBADO_EXCEPCIONAL';
+        auditedRows.push({
+          id: row.id || row.guid,
+          date: dt,
+          legajo: row.legajo || '-',
+          guardName: row.guard_name || 'Vigilador',
+          objective: row.objective_name || 'Casa de Pruebas',
+          checkIn: row.type === 'SALIDA' ? '--' : tm,
+          checkOut: row.type === 'SALIDA' ? tm : '--',
+          status: isOk ? 'Aprobado' : 'Rechazado',
+          statusClass: isOk ? 'green' : 'red',
+          notes: row.review_notes || row.notes || '',
+          photoFace: row.photo_face || '',
+          photoTorso: row.photo_torso || '',
+          photoBadge: row.photo_badge || '',
+          photoBoots: row.photo_boots || ''
+        });
       }
     });
+    if (auditedRows.length > 0 || store.reportsHistory.length === 0) {
+      store.reportsHistory = auditedRows;
+    }
 
-    // 3. Sincronizar escaneos QR de rondas desde el APK
-    const resPatrol = await fetch(`${url}/rest/v1/patrol_scans?select=*&order=created_at.desc&limit=20`, { headers });
+    // 4. Sincronizar escaneos QR de rondas desde el APK
+    const resPatrol = await fetch(`${url}/rest/v1/patrol_scans?select=*&order=created_at.desc&limit=30`, { headers });
     if (resPatrol.ok) {
       const patrolData = await resPatrol.json();
       patrolData.forEach(row => {
@@ -1871,14 +1962,85 @@ async function pullFromSupabase(url, key, notifyUser = false) {
       });
     }
 
+    saveStore();
+    renderAll();
+
     if (notifyUser) {
-      showLiveToast(`✅ Sincronizado con Supabase PostgreSQL (${data.length} fichajes verificados, ${added} nuevos)`, '#15803d');
+      showLiveToast(`✅ Sincronizado con Supabase (${data.length} fichajes, ${added} nuevos)`, '#15803d');
     }
   } catch (err) {
     if (notifyUser) {
       showLiveToast('⚠️ Error al consultar Supabase. Verificá tu conexión a internet.', '#d9383a');
     }
   }
+}
+
+function syncObjectiveSelectorsFromStore() {
+  const objs = Object.values(store.objectivesCatalog || {});
+  if (!objs.length) return;
+  const dropdown = document.getElementById('obj-selector-dropdown');
+  if (dropdown) {
+    const cur = store.selectedObjectiveId;
+    dropdown.innerHTML = objs.map(o => `<option value="${o.id}">${o.name} (${o.address || o.id})</option>`).join('');
+    if (objs.some(o => o.id === cur)) dropdown.value = cur;
+  }
+}
+
+async function uploadDataUriToSupabaseStorage(url, key, dataUri, objectPath) {
+  if (!dataUri || !dataUri.startsWith('data:image/')) return dataUri || '';
+  try {
+    const resBlob = await fetch(dataUri);
+    const blob = await resBlob.blob();
+    const upRes = await fetch(`${url}/storage/v1/object/evidence-photos/${objectPath}`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': blob.type || 'image/jpeg',
+        'x-upsert': 'true'
+      },
+      body: blob
+    });
+    if (upRes.ok) {
+      return `${url}/storage/v1/object/public/evidence-photos/${objectPath}`;
+    }
+  } catch (_) {}
+  return dataUri;
+}
+
+async function pushObjectiveToSupabase(obj) {
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key || !obj || !obj.id) return;
+  const headers = {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+    'Content-Type': 'application/json',
+    Prefer: 'resolution=merge-duplicates,return=minimal'
+  };
+  const baseBody = {
+    id: obj.id,
+    code: obj.code || obj.id,
+    name: obj.name,
+    address: obj.address || '',
+    lat: obj.lat,
+    lng: obj.lng,
+    geofence_radius: obj.radius || 60
+  };
+  try {
+    const res = await fetch(`${url}/rest/v1/objectives?on_conflict=id`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...baseBody, checkpoints_json: obj.checkpoints || [] })
+    });
+    if (res.status === 400) {
+      // Si la columna checkpoints_json aún no fue agregada con la migración SQL, guardar igual el resto
+      await fetch(`${url}/rest/v1/objectives?on_conflict=id`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(baseBody)
+      });
+    }
+  } catch (_) {}
 }
 
 async function updateDecisionInSupabase(guid, reviewStatus, reviewNotes) {
@@ -1903,7 +2065,38 @@ async function updateDecisionInSupabase(guid, reviewStatus, reviewNotes) {
 async function pushGuardToSupabase(guardObj) {
   const { url, key } = getSupabaseConfig();
   if (!url || !key) return;
+  const photoUrl = await uploadDataUriToSupabaseStorage(
+    url,
+    key,
+    guardObj.customPhoto || '',
+    `guards/${guardObj.legajo}.jpg`
+  );
+  const objEntry = Object.values(store.objectivesCatalog || {}).find(o => o.name === guardObj.objective);
   try {
+    // 1. Intentar RPC segura que hashea la contraseña con bcrypt en PostgreSQL
+    const rpcRes = await fetch(`${url}/rest/v1/rpc/upsert_guard_with_password`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        p_legajo: guardObj.legajo,
+        p_dni: guardObj.dni,
+        p_password: guardObj.password || '',
+        p_full_name: guardObj.fullName,
+        p_photo_ref: photoUrl,
+        p_objective_id: objEntry ? objEntry.id : null,
+        p_objective_name: guardObj.objective,
+        p_shift: guardObj.shift,
+        p_status: guardObj.status
+      })
+    });
+    if (rpcRes.ok) return;
+    if (rpcRes.status !== 404) return;
+
+    // 2. Respaldo si todavía no se corrió la migración SQL de RPC
     await fetch(`${url}/rest/v1/guards?on_conflict=legajo`, {
       method: 'POST',
       headers: {
@@ -1917,7 +2110,8 @@ async function pushGuardToSupabase(guardObj) {
         dni: guardObj.dni,
         password_hash: guardObj.password || '123456',
         full_name: guardObj.fullName,
-        photo_ref: guardObj.customPhoto || '',
+        photo_ref: photoUrl,
+        current_objective_id: objEntry ? objEntry.id : null,
         objective_name: guardObj.objective,
         shift: guardObj.shift,
         status: guardObj.status

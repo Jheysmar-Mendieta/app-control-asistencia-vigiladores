@@ -301,6 +301,56 @@ class GuardOfflineDatabase(context: Context) :
         return list
     }
 
+    fun upsertObjectivesFromServer(objectives: List<ObjectiveTarget>) {
+        if (objectives.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            objectives.forEach { obj ->
+                val cv = ContentValues().apply {
+                    put("id", obj.id)
+                    put("name", obj.name)
+                    put("address", obj.address)
+                    put("lat", obj.lat)
+                    put("lng", obj.lng)
+                    put("radius_meters", obj.radiusMeters)
+                }
+                db.insertWithOnConflict("objectives_local", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun syncPatrolCheckpointsFromServer(items: List<Pair<String, String>>) {
+        if (items.isEmpty()) return
+        val existingByQr = getPatrolCheckpoints().associateBy { it.qrCode.uppercase() }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("patrol_checkpoints", null, null)
+            items.forEachIndexed { idx, (name, qr) ->
+                val prev = existingByQr[qr.uppercase()]
+                val cv = ContentValues().apply {
+                    put("id", "CP-${(idx + 1).toString().padStart(2, '0')}")
+                    put("qr_code", qr)
+                    put("name", name)
+                    put("completed", if (prev?.completed == true) 1 else 0)
+                    put("completed_time", prev?.completedTime ?: "")
+                    put("gps_lat", prev?.gpsLat ?: 0.0)
+                    put("gps_lng", prev?.gpsLng ?: 0.0)
+                    put("incident_notes", prev?.incidentNotes ?: "")
+                    put("sync_status", prev?.syncStatus ?: "PENDING_SYNC")
+                }
+                db.insert("patrol_checkpoints", null, cv)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     // Marcaciones y cola offline-first
     fun insertHistoryRecord(record: HistoryRecord) {
         insertHistoryInternal(writableDatabase, record, System.currentTimeMillis())
